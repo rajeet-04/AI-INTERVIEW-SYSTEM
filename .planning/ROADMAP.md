@@ -40,7 +40,14 @@
 12. System provides actionable improvement suggestions based on resume analysis
 13. Resume analysis identifies missing keywords for target roles
 
-**Plans:** TBD
+**Plans:** 5 plans
+
+**Plan list:**
+- [x] `01-PLAN.md` — Database schema & Pydantic models for interview sessions
+- [x] `02-PLAN.md` — Rubric-based scoring engine with 4-dimension evaluation
+- [x] `03-PLAN.md` — Multi-round interview flow with state management
+- [x] `04-PLAN.md` — History & progress dashboard with real data
+- [x] `05-PLAN.md` — Resume enhancement with keyword matching
 
 **UI hint:** yes
 
@@ -104,7 +111,7 @@
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Foundation & Core Features | 0/13 | Not started | - |
+| 1. Foundation & Core Features | 0/5 | Planned | - |
 | 2. Voice Infrastructure | 0/4 | Not started | - |
 | 3. Voice AI Integration | 0/4 | Not started | - |
 | 4. Analytics & Polish | 0/4 | Not started | - |

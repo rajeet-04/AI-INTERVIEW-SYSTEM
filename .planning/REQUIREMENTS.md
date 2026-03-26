@@ -14,10 +14,10 @@
 
 ### Scoring
 
-- [ ] **SCOR-01**: Interview answers receive rubric-based scores with specific dimensions
-- [ ] **SCOR-02**: Scoring dimensions: Content (30%), Communication (25%), Technical Depth (25%), Confidence (20%)
-- [ ] **SCOR-03**: User receives actionable feedback for each scoring dimension
-- [ ] **SCOR-04**: Scoring is traceable to specific transcript/answer segments
+- [x] **SCOR-01**: Interview answers receive rubric-based scores with specific dimensions
+- [x] **SCOR-02**: Scoring dimensions: Content (30%), Communication (25%), Technical Depth (25%), Confidence (20%)
+- [x] **SCOR-03**: User receives actionable feedback for each scoring dimension
+- [x] **SCOR-04**: Scoring is traceable to specific transcript/answer segments
 
 ### Voice Interviews
 
@@ -28,9 +28,9 @@
 
 ### Multi-Round Flows
 
-- [ ] **FLOW-01**: Interviews support multiple question rounds (not just single Q&A)
-- [ ] **FLOW-02**: Interview state persists across page refreshes
-- [ ] **FLOW-03**: User can end interview early and see partial scoring
+- [x] **FLOW-01**: Interviews support multiple question rounds (not just single Q&A)
+- [x] **FLOW-02**: Interview state persists across page refreshes
+- [x] **FLOW-03**: User can end interview early and see partial scoring
 
 ### Resume Analysis
 
@@ -78,13 +78,13 @@
 | HIST-02 | Phase 1 | Pending |
 | HIST-03 | Phase 1 | Pending |
 | PROG-01 | Phase 1 | Pending |
-| SCOR-01 | Phase 1 | Pending |
-| SCOR-02 | Phase 1 | Pending |
-| SCOR-03 | Phase 1 | Pending |
-| SCOR-04 | Phase 1 | Pending |
-| FLOW-01 | Phase 1 | Pending |
-| FLOW-02 | Phase 1 | Pending |
-| FLOW-03 | Phase 1 | Pending |
+| SCOR-01 | Phase 1 | Complete |
+| SCOR-02 | Phase 1 | Complete |
+| SCOR-03 | Phase 1 | Complete |
+| SCOR-04 | Phase 1 | Complete |
+| FLOW-01 | Phase 1 | Complete |
+| FLOW-02 | Phase 1 | Complete |
+| FLOW-03 | Phase 1 | Complete |
 | RESM-01 | Phase 1 | Pending |
 | RESM-02 | Phase 1 | Pending |
 | RESM-03 | Phase 1 | Pending |
