@@ -1,0 +1,232 @@
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
+from typing import Optional, List
+from datetime import datetime
+import os
+from dotenv import load_dotenv
+
+load_dotenv()
+
+# Import existing modules
+from prompts import interview_prompt
+from resume_ai import analyze_resume
+from coding import evaluate_code
+from question_gen import generate_questions
+from auth import router as auth_router
+
+# Import new Phase 1 modules
+from interview_flow import interview_service
+from schemas import InterviewSessionCreate, AnswerSubmission
+
+app = FastAPI()
+
+# CORS middleware
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(auth_router)
+
+
+# --- Existing endpoints (unchanged) ---
+class Answer(BaseModel):
+    answer: str
+
+
+class Resume(BaseModel):
+    text: str
+
+
+class Code(BaseModel):
+    code: str
+
+
+@app.post("/evaluate")
+async def evaluate(data: Answer):
+    try:
+        prompt = interview_prompt(data.answer)
+        result = evaluate_interview(prompt)
+        return {"result": result}
+    except Exception as e:
+        return {"error": str(e), "result": "Failed to evaluate interview"}
+
+
+@app.post("/resume")
+async def resume_check(data: Resume):
+    try:
+        result = analyze_resume(data.text)
+        return {"analysis": result}
+    except Exception as e:
+        return {"error": str(e), "analysis": "Failed to analyze resume"}
+
+
+@app.post("/code")
+async def code_review(data: Code):
+    try:
+        result = evaluate_code(data.code)
+        return {"result": result}
+    except Exception as e:
+        return {"error": str(e), "result": "Failed to evaluate code"}
+
+
+@app.get("/questions/{role}")
+def questions(role: str):
+    try:
+        q = generate_questions(role)
+        return {"questions": q}
+    except Exception as e:
+        return {"error": str(e), "questions": "Failed to generate questions"}
+
+
+# --- NEW: Interview Session Endpoints ---
+
+
+@app.post("/interviews")
+async def create_interview(data: InterviewSessionCreate):
+    """Create a new interview session."""
+    try:
+        session = interview_service.create_session(
+            user_id=data.user_id, role=data.role, total_rounds=data.total_rounds
+        )
+        return {"session": session.model_dump()}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/interviews/{session_id}/start")
+async def start_interview(session_id: str):
+    """Start an interview session and generate questions."""
+    try:
+        session = interview_service.start_session(session_id)
+        return {"session": session.model_dump()}
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/interviews/{session_id}/question")
+async def get_current_question(session_id: str):
+    """Get the current question for the active interview."""
+    try:
+        question = interview_service.get_next_question(session_id)
+        if not question:
+            raise HTTPException(status_code=404, detail="No more questions")
+        return {"question": question.model_dump()}
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/interviews/{session_id}/answer")
+async def submit_answer(session_id: str, data: AnswerSubmission):
+    """Submit an answer for the current question."""
+    try:
+        answer = interview_service.submit_answer(
+            session_id=session_id,
+            question_id=data.question_id,
+            answer_text=data.answer_text,
+        )
+
+        # Auto-evaluate the answer
+        session_data = interview_service.get_session_state(session_id)
+        evaluation = interview_service.evaluate_answer(
+            session_id=session_id, answer_id=answer.id, role=session_data.role
+        )
+
+        return {"answer": answer.model_dump(), "evaluation": evaluation.model_dump()}
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/interviews/{session_id}/next")
+async def next_round(session_id: str):
+    """Advance to next round or complete if finished."""
+    try:
+        session = interview_service.advance_round(session_id)
+        return {"session": session.model_dump()}
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/interviews/{session_id}/complete")
+async def complete_interview(session_id: str):
+    """Complete the interview and get final evaluation."""
+    try:
+        result = interview_service.complete_session(session_id)
+        return {
+            "session": result["session"].model_dump(),
+            "final_evaluation": result["final_evaluation"],
+            "total_rounds_completed": result["total_rounds_completed"],
+        }
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/interviews/{session_id}/abandon")
+async def abandon_interview(session_id: str):
+    """Abandon the interview early with partial scoring."""
+    try:
+        result = interview_service.abandon_session(session_id)
+        return {
+            "session": result["session"].model_dump(),
+            "partial_evaluation": result["partial_evaluation"],
+            "rounds_completed": result["rounds_completed"],
+            "warning": result["warning"],
+        }
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/interviews/{session_id}")
+async def get_interview_state(session_id: str):
+    """Get full interview state for persistence across page refreshes."""
+    try:
+        state = interview_service.get_session_state(session_id)
+        return {"state": state.model_dump()}
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/interviews/history/{user_id}")
+async def get_interview_history(user_id: str):
+    """Get interview history for a user (HIST-01, HIST-02)."""
+    from database import get_interview_history
+
+    try:
+        history = get_interview_history(user_id)
+        return {"history": history}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+def evaluate_interview(prompt):
+    """Evaluate interview answer using OpenAI"""
+    from openai import OpenAI
+
+    client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+    response = client.chat.completions.create(
+        model="gpt-4o-mini", messages=[{"role": "user", "content": prompt}]
+    )
+    return response.choices[0].message.content
