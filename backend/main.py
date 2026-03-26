@@ -10,7 +10,7 @@ load_dotenv()
 
 # Import existing modules
 from prompts import interview_prompt
-from resume_ai import analyze_resume
+from resume_ai import analyze_resume, get_role_suggestions
 from coding import evaluate_code
 from question_gen import generate_questions
 from auth import router as auth_router
@@ -68,6 +68,40 @@ async def resume_check(data: Resume):
         return {"analysis": result}
     except Exception as e:
         return {"error": str(e), "analysis": "Failed to analyze resume"}
+
+
+# --- NEW: Enhanced Resume Analysis Endpoints ---
+
+
+class ResumeAnalysisRequest(BaseModel):
+    text: str
+    target_role: Optional[str] = None
+
+
+class ResumeAnalysisResponse(BaseModel):
+    overall_score: int
+    sections: dict
+    detected_skills: List[str]
+    missing_keywords: dict
+    improvement_suggestions: List[str]
+    ats_optimization: dict
+
+
+@app.post("/resume/analyze")
+async def analyze_resume_endpoint(data: ResumeAnalysisRequest):
+    """Enhanced resume analysis with role-specific keyword matching."""
+    try:
+        result = analyze_resume(data.text, data.target_role)
+        return result
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/resume/roles")
+async def get_roles(q: str = ""):
+    """Get role suggestions for autocomplete."""
+    suggestions = get_role_suggestions(q)
+    return {"roles": suggestions}
 
 
 @app.post("/code")
