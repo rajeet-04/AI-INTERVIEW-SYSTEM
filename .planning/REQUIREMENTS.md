@@ -82,16 +82,18 @@
 | SCOR-02 | Phase 1 | Pending |
 | SCOR-03 | Phase 1 | Pending |
 | SCOR-04 | Phase 1 | Pending |
-| VOIC-01 | Phase 2 | Pending |
-| VOIC-02 | Phase 2 | Pending |
-| VOIC-03 | Phase 2 | Pending |
-| VOIC-04 | Phase 2 | Pending |
 | FLOW-01 | Phase 1 | Pending |
 | FLOW-02 | Phase 1 | Pending |
 | FLOW-03 | Phase 1 | Pending |
 | RESM-01 | Phase 1 | Pending |
 | RESM-02 | Phase 1 | Pending |
 | RESM-03 | Phase 1 | Pending |
+| VOIC-01 | Phase 2 | Pending |
+| VOIC-02 | Phase 2 | Pending |
+| VOIC-03 | Phase 2 | Pending |
+| VOIC-04 | Phase 2 | Pending |
+| (Voice AI enhancements) | Phase 3 | Pending |
+| (Analytics polish) | Phase 4 | Pending |
 
 **Coverage:**
 - v1 requirements: 19 total
