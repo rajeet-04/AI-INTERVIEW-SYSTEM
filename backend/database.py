@@ -5,14 +5,17 @@ import json
 conn = sqlite3.connect("interview.db", check_same_thread=False)
 cursor = conn.cursor()
 
-# --- Existing tables ---
+# --- User Authentication Tables ---
 cursor.execute("""
 CREATE TABLE IF NOT EXISTS users(
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    username TEXT UNIQUE NOT NULL,
-    password TEXT NOT NULL
+    email TEXT UNIQUE NOT NULL,
+    password_hash TEXT NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 )
 """)
+
+cursor.execute("CREATE INDEX IF NOT EXISTS idx_users_email ON users(email)")
 
 cursor.execute("""
 CREATE TABLE IF NOT EXISTS interviews(

@@ -1,4 +1,4 @@
-from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from typing import Optional, List
@@ -15,7 +15,7 @@ from prompts import interview_prompt
 from resume_ai import analyze_resume, get_role_suggestions
 from coding import evaluate_code
 from question_gen import generate_questions
-from auth import router as auth_router
+from auth import router as auth_router, get_current_user
 
 # Import new Phase 1 modules
 from interview_flow import interview_service
@@ -255,13 +255,13 @@ async def get_interview_state(session_id: str):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@app.get("/interviews/history/{user_id}")
-async def get_interview_history(user_id: str):
-    """Get interview history for a user (HIST-01, HIST-02)."""
+@app.get("/interviews/history")
+async def get_interview_history(current_user: dict = Depends(get_current_user)):
+    """Get interview history for the current user (requires authentication)."""
     from database import get_interview_history
 
     try:
-        history = get_interview_history(user_id)
+        history = get_interview_history(str(current_user["user_id"]))
         return {"history": history}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
