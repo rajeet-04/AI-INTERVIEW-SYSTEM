@@ -1,1 +1,0 @@
-John Doe - Python Developer - 5 years experience with FastAPI, Django, PostgreSQL, Docker
