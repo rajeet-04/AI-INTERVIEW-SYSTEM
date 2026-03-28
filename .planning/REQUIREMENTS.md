@@ -7,10 +7,10 @@
 
 ### History & Progress
 
-- [ ] **HIST-01**: User can view interview history (past sessions with dates, roles, scores)
-- [ ] **HIST-02**: User can replay recorded interview sessions
-- [ ] **HIST-03**: User can see improvement metrics over time (score trends)
-- [ ] **PROG-01**: User can view personalized progress dashboard
+- [x] **HIST-01**: User can view interview history (past sessions with dates, roles, scores)
+- [x] **HIST-02**: User can replay recorded interview sessions
+- [x] **HIST-03**: User can see improvement metrics over time (score trends)
+- [x] **PROG-01**: User can view personalized progress dashboard
 
 ### Scoring
 
@@ -34,9 +34,9 @@
 
 ### Resume Analysis
 
-- [ ] **RESM-01**: User can upload resume text for analysis
-- [ ] **RESM-02**: System provides actionable improvement suggestions
-- [ ] **RESM-03**: Analysis identifies missing keywords for target roles
+- [x] **RESM-01**: User can upload resume text for analysis
+- [x] **RESM-02**: System provides actionable improvement suggestions
+- [x] **RESM-03**: Analysis identifies missing keywords for target roles
 
 ## v2 Requirements
 
@@ -74,10 +74,10 @@
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| HIST-01 | Phase 1 | Pending |
-| HIST-02 | Phase 1 | Pending |
-| HIST-03 | Phase 1 | Pending |
-| PROG-01 | Phase 1 | Pending |
+| HIST-01 | Phase 1 | Complete |
+| HIST-02 | Phase 1 | Complete |
+| HIST-03 | Phase 1 | Complete |
+| PROG-01 | Phase 1 | Complete |
 | SCOR-01 | Phase 1 | Complete |
 | SCOR-02 | Phase 1 | Complete |
 | SCOR-03 | Phase 1 | Complete |
@@ -85,9 +85,9 @@
 | FLOW-01 | Phase 1 | Complete |
 | FLOW-02 | Phase 1 | Complete |
 | FLOW-03 | Phase 1 | Complete |
-| RESM-01 | Phase 1 | Pending |
-| RESM-02 | Phase 1 | Pending |
-| RESM-03 | Phase 1 | Pending |
+| RESM-01 | Phase 1 | Complete |
+| RESM-02 | Phase 1 | Complete |
+| RESM-03 | Phase 1 | Complete |
 | VOIC-01 | Phase 2 | Pending |
 | VOIC-02 | Phase 2 | Pending |
 | VOIC-03 | Phase 2 | Pending |
