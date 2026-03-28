@@ -5,11 +5,11 @@ milestone_name: milestone
 status: complete
 last_updated: "2026-03-28T10:00:00.000Z"
 progress:
-  total_phases: 4
+  total_phases: 5
   completed_phases: 4
   total_plans: 8
   completed_plans: 8
-  pending_todos: 1
+  pending_todos: 0
 ---
 
 # State: AI Interview System
@@ -22,17 +22,17 @@ progress:
 
 **Core value:** Help job candidates improve their interview performance through AI-powered practice and feedback.
 
-**Current focus:** ✅ All phases complete - v1.0 ready!
+**Current focus:** Phase 5 — UI/UX, Auth, Ollama Cloud
 
 ---
 
 ## Current Position
 
 Phase: 4 (Analytics & Polish) — **COMPLETE**
-Plan: 1 of 1 (COMPLETED)
-**Status:** ✅ ALL PHASES COMPLETE
+Phase: 5 (UI/UX, Auth, Ollama Cloud) — **PLANNING**
+**Status:** Ready to plan Phase 5
 
-**Progress bar:** ████████████████████ 100%
+**Progress bar:** ████████████████░░░░ 80%
 
 ---
 
@@ -44,6 +44,7 @@ Plan: 1 of 1 (COMPLETED)
 | 2 | Voice Infrastructure | **COMPLETE** |
 | 3 | Voice AI Integration | **COMPLETE** |
 | 4 | Analytics & Polish | **COMPLETE** |
+| 5 | UI/UX, Auth, Ollama Cloud | Not started |
 
 ---
 
@@ -124,11 +125,9 @@ DEEPGRAM_API_KEY=your_deepgram_key
 
 ---
 
-## Pending Todos
+## Roadmap Evolution
 
-| Title | Area | Created |
-|-------|------|---------|
-| Improve UI/UX, add auth, use Ollama Cloud | general | 2026-03-28 |
+- Phase 5 added: UI/UX overhaul, complete auth with register/login, replace OpenAI with Ollama Cloud, uv + pyproject.toml
 
 ---
 

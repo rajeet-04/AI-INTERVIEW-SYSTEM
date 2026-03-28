@@ -145,6 +145,16 @@
 
 **Total:** 19/19 requirements mapped ✓
 
+### Phase 5: UI/UX overhaul, complete auth with register/login, replace OpenAI with Ollama Cloud, uv + pyproject.toml
+
+**Goal:** [To be planned]
+**Requirements**: TBD
+**Depends on:** Phase 4
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (run /gsd:plan-phase 5 to break down)
+
 ---
 
 *Last updated: 2026-03-26*
