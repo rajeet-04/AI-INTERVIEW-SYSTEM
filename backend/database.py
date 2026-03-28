@@ -286,3 +286,342 @@ def get_session_evaluations(session_id: str) -> list:
         }
         for r in cursor.fetchall()
     ]
+
+
+# --- NEW: Voice Interview Analytics Tables ---
+
+# Voice interview sessions
+cursor.execute("""
+CREATE TABLE IF NOT EXISTS voice_sessions(
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    interview_session_id TEXT,
+    role TEXT NOT NULL,
+    started_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    completed_at TIMESTAMP,
+    total_duration_seconds INTEGER,
+    transcript_word_count INTEGER,
+    average_latency_ms REAL
+)
+""")
+
+# Voice transcripts
+cursor.execute("""
+CREATE TABLE IF NOT EXISTS voice_transcripts(
+    id TEXT PRIMARY KEY,
+    voice_session_id TEXT NOT NULL,
+    turn_index INTEGER NOT NULL,
+    role TEXT NOT NULL,
+    text TEXT,
+    word_count INTEGER,
+    duration_ms INTEGER,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (voice_session_id) REFERENCES voice_sessions(id)
+)
+""")
+
+# Voice scores (per-answer)
+cursor.execute("""
+CREATE TABLE IF NOT EXISTS voice_scores(
+    id TEXT PRIMARY KEY,
+    voice_session_id TEXT NOT NULL,
+    transcript_id TEXT,
+    content_score REAL NOT NULL,
+    communication_score REAL NOT NULL,
+    technical_score REAL NOT NULL,
+    confidence_score REAL NOT NULL,
+    weighted_score REAL NOT NULL,
+    strengths TEXT,
+    improvements TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (voice_session_id) REFERENCES voice_sessions(id)
+)
+""")
+
+# Performance trends (aggregated)
+cursor.execute("""
+CREATE TABLE IF NOT EXISTS performance_trends(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id TEXT NOT NULL,
+    period_type TEXT NOT NULL,
+    period_start DATE NOT NULL,
+    avg_content REAL,
+    avg_communication REAL,
+    avg_technical REAL,
+    avg_confidence REAL,
+    avg_overall REAL,
+    interview_count INTEGER,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+)
+""")
+
+conn.commit()
+
+
+# --- Voice Session Analytics Functions ---
+
+
+def save_voice_session(session: dict) -> bool:
+    """Save a voice interview session."""
+    cursor.execute(
+        """
+        INSERT OR REPLACE INTO voice_sessions 
+        (id, user_id, interview_session_id, role, started_at, completed_at,
+         total_duration_seconds, transcript_word_count, average_latency_ms)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """,
+        (
+            session.get("id"),
+            session.get("user_id"),
+            session.get("interview_session_id"),
+            session.get("role"),
+            session.get("started_at"),
+            session.get("completed_at"),
+            session.get("total_duration_seconds"),
+            session.get("transcript_word_count"),
+            session.get("average_latency_ms"),
+        ),
+    )
+    conn.commit()
+    return True
+
+
+def save_voice_transcript(transcript: dict) -> bool:
+    """Save a voice transcript segment."""
+    cursor.execute(
+        """
+        INSERT INTO voice_transcripts 
+        (id, voice_session_id, turn_index, role, text, word_count, duration_ms)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+    """,
+        (
+            transcript.get("id"),
+            transcript.get("voice_session_id"),
+            transcript.get("turn_index"),
+            transcript.get("role"),
+            transcript.get("text"),
+            transcript.get("word_count"),
+            transcript.get("duration_ms"),
+        ),
+    )
+    conn.commit()
+    return True
+
+
+def save_voice_score(score: dict) -> bool:
+    """Save a voice answer score."""
+    cursor.execute(
+        """
+        INSERT INTO voice_scores 
+        (id, voice_session_id, transcript_id, content_score, communication_score,
+         technical_score, confidence_score, weighted_score, strengths, improvements)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """,
+        (
+            score.get("id"),
+            score.get("voice_session_id"),
+            score.get("transcript_id"),
+            score.get("content_score"),
+            score.get("communication_score"),
+            score.get("technical_score"),
+            score.get("confidence_score"),
+            score.get("weighted_score"),
+            json.dumps(score.get("strengths")) if score.get("strengths") else None,
+            json.dumps(score.get("improvements"))
+            if score.get("improvements")
+            else None,
+        ),
+    )
+    conn.commit()
+    return True
+
+
+def get_voice_sessions(user_id: str) -> list:
+    """Get all voice sessions for a user."""
+    cursor.execute(
+        """
+        SELECT * FROM voice_sessions 
+        WHERE user_id = ? 
+        ORDER BY started_at DESC
+    """,
+        (user_id,),
+    )
+    return [
+        {
+            "id": r[0],
+            "user_id": r[1],
+            "interview_session_id": r[2],
+            "role": r[3],
+            "started_at": r[4],
+            "completed_at": r[5],
+            "total_duration_seconds": r[6],
+            "transcript_word_count": r[7],
+            "average_latency_ms": r[8],
+        }
+        for r in cursor.fetchall()
+    ]
+
+
+def get_voice_scores(voice_session_id: str) -> list:
+    """Get all scores for a voice session."""
+    cursor.execute(
+        """
+        SELECT * FROM voice_scores 
+        WHERE voice_session_id = ?
+        ORDER BY created_at
+    """,
+        (voice_session_id,),
+    )
+    return [
+        {
+            "id": r[0],
+            "voice_session_id": r[1],
+            "transcript_id": r[2],
+            "content_score": r[3],
+            "communication_score": r[4],
+            "technical_score": r[5],
+            "confidence_score": r[6],
+            "weighted_score": r[7],
+            "strengths": json.loads(r[8]) if r[8] else [],
+            "improvements": json.loads(r[9]) if r[9] else [],
+            "created_at": r[10],
+        }
+        for r in cursor.fetchall()
+    ]
+
+
+def get_user_performance_summary(user_id: str) -> dict:
+    """Get aggregate performance summary for a user."""
+    cursor.execute(
+        """
+        SELECT 
+            COUNT(*) as total_interviews,
+            COUNT(DISTINCT DATE(started_at)) as practice_days,
+            AVG(content_score) as avg_content,
+            AVG(communication_score) as avg_communication,
+            AVG(technical_score) as avg_technical,
+            AVG(confidence_score) as avg_confidence,
+            AVG(weighted_score) as avg_overall,
+            MAX(weighted_score) as best_score,
+            MIN(weighted_score) as worst_score
+        FROM voice_scores vs
+        JOIN voice_sessions vss ON vs.voice_session_id = vss.id
+        WHERE vss.user_id = ?
+        """,
+        (user_id,),
+    )
+    row = cursor.fetchone()
+    return {
+        "total_interviews": row[0] or 0,
+        "practice_days": row[1] or 0,
+        "avg_content": round(row[2], 1) if row[2] else 0,
+        "avg_communication": round(row[3], 1) if row[3] else 0,
+        "avg_technical": round(row[4], 1) if row[4] else 0,
+        "avg_confidence": round(row[5], 1) if row[5] else 0,
+        "avg_overall": round(row[6], 1) if row[6] else 0,
+        "best_score": round(row[7], 1) if row[7] else 0,
+        "worst_score": round(row[8], 1) if row[8] else 0,
+    }
+
+
+def get_performance_trends(user_id: str, period: str = "week") -> list:
+    """Get performance trends over time."""
+    date_format = "%Y-%m-%d"
+    if period == "week":
+        group_by = "DATE(started_at, 'weekday 0')"
+    elif period == "month":
+        group_by = "strftime('%Y-%m', started_at)"
+    else:
+        group_by = "DATE(started_at)"
+
+    cursor.execute(
+        f"""
+        SELECT 
+            {group_by} as period,
+            AVG(content_score) as avg_content,
+            AVG(communication_score) as avg_communication,
+            AVG(technical_score) as avg_technical,
+            AVG(confidence_score) as avg_confidence,
+            AVG(weighted_score) as avg_overall,
+            COUNT(*) as interview_count
+        FROM voice_scores vs
+        JOIN voice_sessions vss ON vs.voice_session_id = vss.id
+        WHERE vss.user_id = ?
+        GROUP BY {group_by}
+        ORDER BY period DESC
+        LIMIT 12
+    """,
+        (user_id,),
+    )
+
+    return [
+        {
+            "period": r[0],
+            "avg_content": round(r[1], 1) if r[1] else 0,
+            "avg_communication": round(r[2], 1) if r[2] else 0,
+            "avg_technical": round(r[3], 1) if r[3] else 0,
+            "avg_confidence": round(r[4], 1) if r[4] else 0,
+            "avg_overall": round(r[5], 1) if r[5] else 0,
+            "interview_count": r[6] or 0,
+        }
+        for r in cursor.fetchall()
+    ]
+
+
+def get_improvement_areas(user_id: str) -> list:
+    """Identify areas needing improvement based on score patterns."""
+    cursor.execute(
+        """
+        SELECT 
+            'Content' as area,
+            AVG(content_score) as avg_score
+        FROM voice_scores vs
+        JOIN voice_sessions vss ON vs.voice_session_id = vss.id
+        WHERE vss.user_id = ?
+        HAVING avg_score < 7
+        UNION ALL
+        SELECT 
+            'Communication' as area,
+            AVG(communication_score) as avg_score
+        FROM voice_scores vs
+        JOIN voice_sessions vss ON vs.voice_session_id = vss.id
+        WHERE vss.user_id = ?
+        HAVING avg_score < 7
+        UNION ALL
+        SELECT 
+            'Technical' as area,
+            AVG(technical_score) as avg_score
+        FROM voice_scores vs
+        JOIN voice_sessions vss ON vs.voice_session_id = vss.id
+        WHERE vss.user_id = ?
+        HAVING avg_score < 7
+        UNION ALL
+        SELECT 
+            'Confidence' as area,
+            AVG(confidence_score) as avg_score
+        FROM voice_scores vs
+        JOIN voice_sessions vss ON vs.voice_session_id = vss.id
+        WHERE vss.user_id = ?
+        HAVING avg_score < 7
+    """,
+        (user_id, user_id, user_id, user_id),
+    )
+
+    areas = []
+    suggestions = {
+        "Content": "Add more specific examples and quantifiable results to your answers",
+        "Communication": "Practice structuring responses with clear beginnings, middles, and ends",
+        "Technical": "Deepen technical knowledge with more detailed explanations",
+        "Confidence": "Reduce filler words and pause deliberately to gather thoughts",
+    }
+
+    for r in cursor.fetchall():
+        areas.append(
+            {
+                "area": r[0],
+                "avg_score": round(r[1], 1),
+                "suggestion": suggestions.get(r[0], "Practice more to improve"),
+            }
+        )
+
+    return areas

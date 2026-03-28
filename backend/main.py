@@ -28,6 +28,9 @@ from voice_session import voice_session_manager
 from voice_tts import create_tts_client
 from conversation_manager import conversation_manager
 
+# Import Phase 4 analytics module
+from analytics import analytics_service
+
 app = FastAPI()
 
 # CORS middleware
@@ -654,3 +657,85 @@ async def tts_websocket(websocket: WebSocket, session_id: str):
         pass
     finally:
         await tts_client.close()
+
+
+# --- NEW: Analytics Endpoints ---
+
+
+@app.get("/analytics/{user_id}/overview")
+async def get_analytics_overview(user_id: str):
+    """
+    Get overall analytics overview for a user.
+    """
+    try:
+        overview = analytics_service.get_overview(user_id)
+        return overview
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/analytics/{user_id}/trends")
+async def get_analytics_trends(user_id: str, period: str = "week"):
+    """
+    Get performance trends over time.
+
+    Query params:
+    - period: "week", "month", or "day"
+    """
+    try:
+        trends = analytics_service.get_trends(user_id, period)
+        return trends
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/analytics/{user_id}/voice")
+async def get_voice_analytics(user_id: str):
+    """
+    Get voice interview specific metrics.
+    """
+    try:
+        voice_perf = analytics_service.get_voice_performance(user_id)
+        return voice_perf
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/analytics/{user_id}/improvements")
+async def get_improvement_suggestions(user_id: str):
+    """
+    Get improvement suggestions based on performance.
+    """
+    try:
+        improvements = analytics_service.get_improvements(user_id)
+        return {"improvements": improvements}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+class SaveVoiceResultRequest(BaseModel):
+    """Request to save voice interview results."""
+
+    user_id: str
+    role: str
+    answers: List[dict]
+    duration_seconds: int = 0
+    avg_latency_ms: float = 0
+
+
+@app.post("/analytics/voice/save")
+async def save_voice_interview_result(data: SaveVoiceResultRequest):
+    """
+    Save completed voice interview results to database.
+    """
+    try:
+        session_id = analytics_service.save_voice_interview_result(
+            user_id=data.user_id,
+            role=data.role,
+            answers=data.answers,
+            duration_seconds=data.duration_seconds,
+            avg_latency_ms=data.avg_latency_ms,
+        )
+        return {"session_id": session_id, "saved": True}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
