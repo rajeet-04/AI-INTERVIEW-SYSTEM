@@ -127,7 +127,6 @@ async def get_roles(q: str = ""):
 @app.post("/resume/upload")
 async def upload_resume(file: UploadFile, target_role: Optional[str] = None):
     """Upload resume file (PDF, DOCX, TXT) and analyze it."""
-    import tempfile
     import os
 
     allowed_extensions = {".pdf", ".docx", ".doc", ".txt"}
@@ -146,35 +145,38 @@ async def upload_resume(file: UploadFile, target_role: Optional[str] = None):
         if file_ext == ".txt":
             text = content.decode("utf-8")
         elif file_ext == ".pdf":
-            try:
-                import PyPDF2
-                import io
+            import PyPDF2
+            import io
 
+            try:
                 pdf_reader = PyPDF2.PdfReader(io.BytesIO(content))
                 for page in pdf_reader.pages:
-                    text += page.extract_text() + "\n"
-            except ImportError:
+                    page_text = page.extract_text()
+                    if page_text:
+                        text += page_text + "\n"
+            except Exception as pdf_err:
                 raise HTTPException(
-                    status_code=500,
-                    detail="PDF support not installed. Run: uv add PyPDF2",
+                    status_code=400,
+                    detail=f"Could not read PDF file. Please ensure it's a valid PDF. Error: {str(pdf_err)}",
                 )
         elif file_ext in (".docx", ".doc"):
-            try:
-                import docx
-                import io
+            import docx
+            import io
 
+            try:
                 doc = docx.Document(io.BytesIO(content))
                 for para in doc.paragraphs:
                     text += para.text + "\n"
-            except ImportError:
+            except Exception as doc_err:
                 raise HTTPException(
-                    status_code=500,
-                    detail="DOCX support not installed. Run: uv add python-docx",
+                    status_code=400,
+                    detail=f"Could not read DOCX file. Please ensure it's a valid DOCX. Error: {str(doc_err)}",
                 )
 
         if not text.strip():
             raise HTTPException(
-                status_code=400, detail="Could not extract text from file"
+                status_code=400,
+                detail="Could not extract text from file. The PDF may be scanned/image-based or empty.",
             )
 
         result = analyze_resume(text, target_role)
@@ -183,6 +185,10 @@ async def upload_resume(file: UploadFile, target_role: Optional[str] = None):
     except HTTPException:
         raise
     except Exception as e:
+        import traceback
+
+        error_detail = traceback.format_exc()
+        print(f"Resume upload error: {error_detail}")
         raise HTTPException(status_code=500, detail=str(e))
 
 
