@@ -24,6 +24,10 @@ from schemas import InterviewSessionCreate, AnswerSubmission
 # Import Phase 2 voice modules
 from voice_session import voice_session_manager
 
+# Import Phase 3 voice AI modules
+from voice_tts import create_tts_client
+from conversation_manager import conversation_manager
+
 app = FastAPI()
 
 # CORS middleware
@@ -403,3 +407,250 @@ async def get_voice_transcript(session_id: str):
         "full_transcript": voice_session_manager.get_full_transcript(session_id),
         "history": voice_session_manager.get_transcript_history(session_id),
     }
+
+
+# --- NEW: Voice AI Conversation Endpoints ---
+
+
+class VoiceInterviewStart(BaseModel):
+    """Request to start a voice interview conversation."""
+
+    interview_session_id: Optional[str] = None
+    role: str = "Software Engineer"
+    user_id: str = "anonymous"
+
+
+class VoiceAnswerSubmit(BaseModel):
+    """Request to submit a voice answer for scoring and next question."""
+
+    session_id: str
+    transcript: str
+    answer_text: str
+
+
+class VoiceMessageRequest(BaseModel):
+    """Request for AI response generation."""
+
+    session_id: str
+    text: Optional[str] = None
+
+
+@app.post("/voice-interview/start")
+async def start_voice_interview(data: VoiceInterviewStart):
+    """
+    Start a new voice interview conversation.
+    Returns introduction message and first question.
+    """
+    import uuid
+
+    # Create conversation
+    conv_session_id = str(uuid.uuid4())
+    conversation_manager.create_conversation(
+        session_id=conv_session_id,
+        interview_session_id=data.interview_session_id,
+        role=data.role,
+    )
+
+    # Generate introduction
+    introduction = conversation_manager.generate_introduction(data.role)
+
+    # Generate first question (from question_gen)
+    questions = generate_questions(data.role)
+    first_question = (
+        questions[0]
+        if questions
+        else f"Tell me about your experience as a {data.role}."
+    )
+
+    # Add introduction turn
+    conversation_manager.add_ai_turn(conv_session_id, introduction)
+
+    # Add first question turn
+    conversation_manager.add_ai_turn(conv_session_id, first_question)
+
+    return {
+        "session_id": conv_session_id,
+        "introduction": introduction,
+        "first_question": first_question,
+    }
+
+
+@app.post("/voice-interview/answer")
+async def submit_voice_answer(data: VoiceAnswerSubmit):
+    """
+    Submit a voice answer for evaluation.
+    Returns score and next question.
+    """
+    conv = conversation_manager.get_conversation(data.session_id)
+    if not conv:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+
+    # Get the last AI question
+    last_question = None
+    for turn in reversed(conv.turns):
+        if turn.role == "ai" and turn.question:
+            last_question = turn.question
+            break
+
+    # Evaluate the answer using existing scoring
+    from scoring import evaluate_answer
+
+    try:
+        evaluation = evaluate_answer(last_question or "", data.answer_text, conv.role)
+        # Extract scores in expected format
+        score = {
+            "content": evaluation.get("content_score", 5),
+            "communication": evaluation.get("communication_score", 5),
+            "technical": evaluation.get("technical_depth_score", 5),
+            "confidence": evaluation.get("confidence_score", 5),
+        }
+    except Exception as e:
+        # Fallback score if scoring fails
+        score = {"content": 5, "communication": 5, "technical": 5, "confidence": 5}
+
+
+@app.post("/voice-interview/complete")
+async def complete_voice_interview(session_id: str):
+    """
+    Complete a voice interview conversation.
+    Returns wrap-up message and final summary.
+    """
+    conv = conversation_manager.get_conversation(session_id)
+    if not conv:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+
+    # Generate wrap-up
+    wrap_up = conversation_manager.generate_wrap_up(session_id)
+
+    # Close conversation
+    conversation_manager.close_conversation(session_id)
+
+    return {
+        "wrap_up": wrap_up,
+        "summary": {
+            "total_turns": len(conv.turns),
+            "total_answers": conv.performance.total_answers,
+            "performance": {
+                "content_avg": round(conv.performance.content_avg, 1),
+                "communication_avg": round(conv.performance.communication_avg, 1),
+                "technical_avg": round(conv.performance.technical_avg, 1),
+                "confidence_avg": round(conv.performance.confidence_avg, 1),
+            },
+            "strong_areas": conv.performance.strong_areas,
+            "weak_areas": conv.performance.weak_areas,
+        },
+    }
+
+
+@app.get("/voice-interview/{session_id}")
+async def get_voice_interview_state(session_id: str):
+    """Get current state of a voice interview conversation."""
+    conv = conversation_manager.get_conversation(session_id)
+    if not conv:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+
+    return {
+        "session_id": session_id,
+        "role": conv.role,
+        "is_active": conv.is_active,
+        "turns": [
+            {
+                "role": t.role,
+                "question": t.question,
+                "answer": t.answer,
+                "transcript": t.transcript,
+                "score": t.score,
+            }
+            for t in conv.turns
+        ],
+        "performance": {
+            "content_avg": conv.performance.content_avg,
+            "communication_avg": conv.performance.communication_avg,
+            "technical_avg": conv.performance.technical_avg,
+            "confidence_avg": conv.performance.confidence_avg,
+            "total_answers": conv.performance.total_answers,
+            "strong_areas": conv.performance.strong_areas,
+            "weak_areas": conv.performance.weak_areas,
+        },
+    }
+
+
+@app.post("/voice-interview/tts")
+async def generate_tts_audio(text: str):
+    """
+    Generate TTS audio for text.
+    Returns base64-encoded audio.
+    """
+    try:
+        tts_client = create_tts_client()
+
+        audio_chunks = []
+
+        async def on_audio(audio_bytes, is_final):
+            if audio_bytes:
+                import base64
+
+                audio_chunks.append(base64.b64encode(audio_bytes).decode())
+
+        tts_client.set_audio_callback(on_audio)
+        await tts_client.connect()
+        await tts_client.speak_stream(text)
+        await tts_client.close()
+
+        return {"audio": "".join(audio_chunks), "text": text}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.websocket("/ws/tts/{session_id}")
+async def tts_websocket(websocket: WebSocket, session_id: str):
+    """
+    WebSocket endpoint for streaming TTS audio.
+
+    Protocol:
+    - Client sends: {"type": "speak", "text": "..."}
+    - Client sends: {"type": "stop"}
+    - Server sends: {"type": "audio", "data": "<base64>", "is_final": false}
+    - Server sends: {"type": "done"}
+    """
+    await websocket.accept()
+
+    tts_client = create_tts_client()
+    audio_queue = asyncio.Queue()
+
+    async def audio_handler(audio_bytes, is_final):
+        await audio_queue.put((audio_bytes, is_final))
+
+    tts_client.set_audio_callback(audio_handler)
+
+    try:
+        await tts_client.connect()
+
+        while True:
+            data = await websocket.receive_json()
+
+            if data.get("type") == "speak":
+                text = data.get("text", "")
+                await tts_client.speak_stream(text)
+                await websocket.send_json({"type": "done"})
+
+            elif data.get("type") == "stop":
+                # Send any remaining audio
+                while not audio_queue.empty():
+                    audio_bytes, is_final = audio_queue.get_nowait()
+                    if audio_bytes:
+                        import base64
+
+                        await websocket.send_json(
+                            {
+                                "type": "audio",
+                                "data": base64.b64encode(audio_bytes).decode(),
+                                "is_final": is_final,
+                            }
+                        )
+                break
+
+    except WebSocketDisconnect:
+        pass
+    finally:
+        await tts_client.close()
