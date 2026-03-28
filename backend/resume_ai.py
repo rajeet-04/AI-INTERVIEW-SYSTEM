@@ -270,12 +270,17 @@ def analyze_resume(resume_text: str, target_role: str = None) -> Dict:
         print(f"[OLLAMA DEBUG] Response preview: {raw_content[:500]}...\n")
         print(f"[OLLAMA DEBUG] SUCCESS - AI analysis completed!")
 
-        # Parse JSON response
+        # Parse JSON response - clean control characters first
         if raw_content.startswith("```"):
             raw_content = raw_content.split("```")[1]
             if raw_content.startswith("json"):
                 raw_content = raw_content[4:]
             raw_content = raw_content.strip()
+
+        # Remove invalid control characters
+        import re
+
+        raw_content = re.sub(r"[\x00-\x1F\x7F-\x9F]", "", raw_content)
 
         result = json.loads(raw_content)
 
