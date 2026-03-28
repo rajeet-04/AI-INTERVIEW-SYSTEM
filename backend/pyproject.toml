@@ -1,7 +1,24 @@
 [project]
-name = "backend"
+name = "ai-interview-backend"
 version = "0.1.0"
-description = "Add your description here"
-readme = "README.md"
-requires-python = ">=3.12"
-dependencies = []
+description = "AI-powered interview preparation platform"
+requires-python = ">=3.8"
+dependencies = [
+    "fastapi>=0.100.0",
+    "uvicorn>=0.23.0",
+    "openai>=1.0.0",
+    "python-dotenv>=1.0.0",
+    "passlib>=1.7.4",
+    "bcrypt>=4.0.0",
+    "python-jose>=3.3.0",
+    "websockets>=11.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0.0",
+    "ruff>=0.1.0",
+]
+
+[tool.uv]
+dev-dependencies = []

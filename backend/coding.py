@@ -1,16 +1,8 @@
-from openai import OpenAI
-import os
-from dotenv import load_dotenv
-
-load_dotenv()
-
-client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+from ai_client import get_client, get_model
 
 
 def evaluate_code(code):
-
-    prompt = f"""
-You are a senior software engineer interviewer.
+    prompt = f"""You are a senior software engineer interviewer.
 
 Evaluate the candidate code.
 
@@ -25,11 +17,9 @@ Provide:
 4. Improvements
 """
 
+    client = get_client()
     response = client.chat.completions.create(
-        model="gpt-4o-mini",
-        messages=[
-            {"role": "user", "content": prompt}
-        ]
+        model=get_model("code"), messages=[{"role": "user", "content": prompt}]
     )
 
     return response.choices[0].message.content

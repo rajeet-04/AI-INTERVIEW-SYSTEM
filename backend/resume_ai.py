@@ -1,12 +1,6 @@
-from openai import OpenAI
-import os
 import json
 from typing import List, Dict, Optional
-from dotenv import load_dotenv
-
-load_dotenv()
-
-client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+from ai_client import get_client
 
 # Role-specific keyword banks for common tech roles
 ROLE_KEYWORDS = {
@@ -253,8 +247,9 @@ def analyze_resume(resume_text: str, target_role: str = None) -> Dict:
     - ATS issues include: missing contact info, poor formatting, keyword stuffing detection
     """
 
+    client = get_client()
     response = client.chat.completions.create(
-        model="gpt-4o-mini",
+        model="llama3.2",
         messages=[
             {
                 "role": "system",

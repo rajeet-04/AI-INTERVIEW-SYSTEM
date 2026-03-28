@@ -1,5 +1,4 @@
 def interview_prompt(answer):
-
     prompt = f"""
 You are a professional technical interviewer.
 

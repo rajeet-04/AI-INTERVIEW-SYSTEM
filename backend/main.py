@@ -268,12 +268,12 @@ async def get_interview_history(user_id: str):
 
 
 def evaluate_interview(prompt):
-    """Evaluate interview answer using OpenAI"""
-    from openai import OpenAI
+    """Evaluate interview answer using Ollama Cloud (free)"""
+    from ai_client import get_client, get_model
 
-    client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+    client = get_client()
     response = client.chat.completions.create(
-        model="gpt-4o-mini", messages=[{"role": "user", "content": prompt}]
+        model=get_model("general"), messages=[{"role": "user", "content": prompt}]
     )
     return response.choices[0].message.content
 

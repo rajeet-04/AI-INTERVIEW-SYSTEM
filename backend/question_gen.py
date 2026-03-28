@@ -1,11 +1,5 @@
-from openai import OpenAI
-import os
 import json
-from dotenv import load_dotenv
-
-load_dotenv()
-
-client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+from ai_client import get_client, get_model
 
 
 def generate_interview_questions(role: str, num_questions: int = 5) -> list:
@@ -27,8 +21,9 @@ Output as a JSON array of question strings only:
 Do not include numbering, categories, or any text outside the JSON array.
 """
 
+    client = get_client()
     response = client.chat.completions.create(
-        model="gpt-4o-mini",
+        model=get_model("general"),
         messages=[
             {"role": "system", "content": "You are an expert technical interviewer."},
             {"role": "user", "content": prompt},

@@ -4,6 +4,7 @@ from database import cursor, conn
 
 router = APIRouter()
 
+
 class User(BaseModel):
     username: str
     password: str
@@ -11,10 +12,9 @@ class User(BaseModel):
 
 @router.post("/signup")
 def signup(user: User):
-
     cursor.execute(
         "INSERT INTO users (username,password) VALUES (?,?)",
-        (user.username, user.password)
+        (user.username, user.password),
     )
 
     conn.commit()
@@ -24,10 +24,9 @@ def signup(user: User):
 
 @router.post("/login")
 def login(user: User):
-
     cursor.execute(
         "SELECT * FROM users WHERE username=? AND password=?",
-        (user.username, user.password)
+        (user.username, user.password),
     )
 
     data = cursor.fetchone()

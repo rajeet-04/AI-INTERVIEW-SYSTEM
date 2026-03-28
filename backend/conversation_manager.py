@@ -14,7 +14,8 @@ from datetime import datetime
 from enum import Enum
 import os
 
-from openai import OpenAI
+# Use Ollama Cloud (free) instead of OpenAI
+from ai_client import get_client, get_model
 
 
 class QuestionType(Enum):
@@ -81,9 +82,9 @@ class ConversationManager:
 
     @property
     def openai(self):
-        """Lazy initialization of OpenAI client."""
+        """Lazy initialization of Ollama Cloud client."""
         if self._openai_client is None:
-            self._openai_client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+            self._openai_client = get_client()
         return self._openai_client
 
     def create_conversation(
@@ -240,7 +241,7 @@ Respond with ONLY the question, no quotes or prefixes."""
 
         try:
             response = self.openai.chat.completions.create(
-                model="gpt-4o-mini",
+                model=get_model("general"),
                 messages=[{"role": "user", "content": prompt}],
                 max_tokens=100,
                 temperature=0.7,
@@ -267,7 +268,7 @@ Respond with ONLY the introduction text."""
 
         try:
             response = self.openai.chat.completions.create(
-                model="gpt-4o-mini",
+                model=get_model("general"),
                 messages=[{"role": "user", "content": prompt}],
                 max_tokens=150,
                 temperature=0.7,
@@ -313,7 +314,7 @@ Respond with ONLY the wrap-up text."""
 
         try:
             response = self.openai.chat.completions.create(
-                model="gpt-4o-mini",
+                model=get_model("general"),
                 messages=[{"role": "user", "content": prompt}],
                 max_tokens=200,
                 temperature=0.7,
