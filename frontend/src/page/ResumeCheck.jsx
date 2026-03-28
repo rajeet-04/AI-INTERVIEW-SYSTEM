@@ -1,9 +1,12 @@
-import { useState } from 'react';
-import axios from 'axios';
+import { useState } from "react";
+import axios from "axios";
+import { FileText, Search, CheckCircle, XCircle, AlertCircle, Loader2 } from "lucide-react";
+
+const API_URL = "http://127.0.0.1:8000";
 
 export default function ResumeCheck() {
-  const [resumeText, setResumeText] = useState('');
-  const [targetRole, setTargetRole] = useState('');
+  const [resumeText, setResumeText] = useState("");
+  const [targetRole, setTargetRole] = useState("");
   const [roleSuggestions, setRoleSuggestions] = useState([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -13,10 +16,10 @@ export default function ResumeCheck() {
   const handleRoleInput = async (value) => {
     setTargetRole(value);
     setShowSuggestions(true);
-    
+
     if (value.length >= 2) {
       try {
-        const response = await axios.get(`http://127.0.0.1:8000/resume/roles?q=${encodeURIComponent(value)}`);
+        const response = await axios.get(`${API_URL}/resume/roles?q=${encodeURIComponent(value)}`);
         setRoleSuggestions(response.data.roles || []);
       } catch (err) {
         setRoleSuggestions([]);
@@ -34,22 +37,22 @@ export default function ResumeCheck() {
 
   const analyzeResume = async () => {
     if (!resumeText.trim()) {
-      setError('Please paste your resume text');
+      setError("Please paste your resume text");
       return;
     }
 
     try {
       setLoading(true);
       setError(null);
-      
-      const response = await axios.post('http://127.0.0.1:8000/resume/analyze', {
+
+      const response = await axios.post(`${API_URL}/resume/analyze`, {
         text: resumeText,
-        target_role: targetRole || null
+        target_role: targetRole || null,
       });
-      
+
       setAnalysis(response.data);
     } catch (err) {
-      setError('Failed to analyze resume. Please try again.');
+      setError("Failed to analyze resume. Please try again.");
       console.error(err);
     } finally {
       setLoading(false);
@@ -57,189 +60,178 @@ export default function ResumeCheck() {
   };
 
   const getScoreColor = (score) => {
-    if (score >= 80) return '#4CAF50';
-    if (score >= 60) return '#FF9800';
-    return '#f44336';
+    if (score >= 80) return "text-[var(--color-accent)]";
+    if (score >= 60) return "text-[var(--color-warning)]";
+    return "text-[var(--color-danger)]";
   };
 
-  const getScoreLabel = (score) => {
-    if (score >= 80) return 'Excellent';
-    if (score >= 60) return 'Good';
-    if (score >= 40) return 'Needs Work';
-    return 'Poor';
+  const getScoreBg = (score) => {
+    if (score >= 80) return "bg-[var(--color-accent)]/10 border-[var(--color-accent)]/20";
+    if (score >= 60) return "bg-[var(--color-warning)]/10 border-[var(--color-warning)]/20";
+    return "bg-[var(--color-danger)]/10 border-[var(--color-danger)]/20";
   };
 
   return (
-    <div className="container resume-check">
-      <h2 className="page-title">Resume Analysis</h2>
-
-      <div className="resume-input-section">
-        <div className="role-selector">
-          <label htmlFor="targetRole">Target Role (optional)</label>
-          <div className="autocomplete-wrapper">
-            <input
-              id="targetRole"
-              type="text"
-              value={targetRole}
-              onChange={(e) => handleRoleInput(e.target.value)}
-              onFocus={() => setShowSuggestions(true)}
-              onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
-              placeholder="e.g., Python Backend Developer"
-              className="input role-input"
-            />
-            {showSuggestions && roleSuggestions.length > 0 && (
-              <div className="suggestions-dropdown">
-                {roleSuggestions.map((role, i) => (
-                  <div 
-                    key={i} 
-                    className="suggestion-item"
-                    onClick={() => selectRole(role)}
-                  >
-                    {role}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-          <span className="hint">Select a target role for personalized keyword matching</span>
+    <div className="min-h-screen bg-[var(--color-background)] p-4 md:p-6 lg:p-8">
+      <div className="max-w-5xl mx-auto">
+        <div className="mb-8">
+          <h1 className="heading-2 mb-2">Resume Analysis</h1>
+          <p className="text-muted">Get ATS optimization tips and keyword suggestions</p>
         </div>
 
-        <div className="resume-textarea">
-          <label htmlFor="resumeText">Paste your resume</label>
-          <textarea
-            id="resumeText"
-            value={resumeText}
-            onChange={(e) => setResumeText(e.target.value)}
-            placeholder="Paste your resume text here..."
-            rows={12}
-            className="textarea"
-          />
-        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="card">
+            <h3 className="heading-3 mb-4">Your Resume</h3>
 
-        <button 
-          className="btn btn-primary"
-          onClick={analyzeResume}
-          disabled={loading}
-        >
-          {loading ? 'Analyzing...' : 'Analyze Resume'}
-        </button>
-
-        {error && <div className="error-message">{error}</div>}
-      </div>
-
-      {analysis && (
-        <div className="analysis-results">
-          <div className="overall-score">
-            <div 
-              className="score-circle"
-              style={{ borderColor: getScoreColor(analysis.overall_score) }}
-            >
-              <span className="score-value">{analysis.overall_score}</span>
-              <span className="score-label">{getScoreLabel(analysis.overall_score)}</span>
-            </div>
-            <p className="score-description">
-              Overall ATS compatibility score based on content, formatting, and keyword optimization
-            </p>
-          </div>
-
-          <div className="score-breakdown">
-            <h3>Score Breakdown</h3>
-            <div className="breakdown-grid">
-              {Object.entries(analysis.sections).map(([key, value]) => (
-                <div key={key} className="breakdown-card">
-                  <div className="breakdown-header">
-                    <span className="breakdown-label">
-                      {key.charAt(0).toUpperCase() + key.slice(1)}
-                    </span>
-                    <span 
-                      className="breakdown-score"
-                      style={{ color: getScoreColor(value.score) }}
-                    >
-                      {value.score}
-                    </span>
+            <div className="mb-4">
+              <label className="block text-sm font-medium mb-2">Target Role (optional)</label>
+              <div className="relative">
+                <input
+                  type="text"
+                  value={targetRole}
+                  onChange={(e) => handleRoleInput(e.target.value)}
+                  onFocus={() => setShowSuggestions(true)}
+                  onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
+                  placeholder="e.g., Python Backend Developer"
+                  className="input"
+                />
+                {showSuggestions && roleSuggestions.length > 0 && (
+                  <div className="absolute z-10 w-full mt-1 bg-[var(--color-card)] border border-[var(--color-border)] rounded-lg shadow-lg max-h-48 overflow-y-auto">
+                    {roleSuggestions.map((role, i) => (
+                      <button
+                        key={i}
+                        onClick={() => selectRole(role)}
+                        className="w-full text-left px-4 py-2 hover:bg-[var(--color-surface-light)] transition-colors"
+                      >
+                        {role}
+                      </button>
+                    ))}
                   </div>
-                  <p className="breakdown-feedback">{value.feedback}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="skills-section">
-            <div className="detected-skills">
-              <h3>✓ Skills Detected</h3>
-              <div className="skill-tags">
-                {analysis.detected_skills.length > 0 ? (
-                  analysis.detected_skills.map((skill, i) => (
-                    <span key={i} className="skill-tag detected">{skill}</span>
-                  ))
-                ) : (
-                  <p className="no-skills">No specific skills detected</p>
                 )}
               </div>
+              <p className="text-xs text-[var(--color-text-muted)] mt-1">Select a role for personalized keyword matching</p>
             </div>
 
-            <div className="missing-skills">
-              <h3>✗ Missing Keywords</h3>
-              {analysis.missing_keywords.technical.length > 0 && (
-                <div className="missing-category">
-                  <h4>Technical Skills</h4>
-                  <div className="skill-tags">
-                    {analysis.missing_keywords.technical.map((skill, i) => (
-                      <span key={i} className="skill-tag missing">{skill}</span>
-                    ))}
-                  </div>
-                </div>
-              )}
-              {analysis.missing_keywords.soft_skills.length > 0 && (
-                <div className="missing-category">
-                  <h4>Soft Skills</h4>
-                  <div className="skill-tags">
-                    {analysis.missing_keywords.soft_skills.map((skill, i) => (
-                      <span key={i} className="skill-tag missing soft">{skill}</span>
-                    ))}
-                  </div>
-                </div>
-              )}
+            <div className="mb-4">
+              <label className="block text-sm font-medium mb-2">Paste your resume</label>
+              <textarea
+                value={resumeText}
+                onChange={(e) => setResumeText(e.target.value)}
+                placeholder="Paste your resume text here..."
+                rows={12}
+                className="input resize-none"
+              />
             </div>
-          </div>
 
-          <div className="suggestions-section">
-            <h3>💡 Improvement Suggestions</h3>
-            <ul className="suggestions-list">
-              {analysis.improvement_suggestions.map((suggestion, i) => (
-                <li key={i}>{suggestion}</li>
-              ))}
-            </ul>
-          </div>
-
-          <div className="ats-section">
-            <h3>ATS Optimization</h3>
-            <div className="ats-score">
-              <span>ATS Score: {analysis.ats_optimization.score}/100</span>
-            </div>
-            {analysis.ats_optimization.issues.length > 0 && (
-              <div className="ats-issues">
-                <h4>Issues Found:</h4>
-                <ul>
-                  {analysis.ats_optimization.issues.map((issue, i) => (
-                    <li key={i}>{issue}</li>
-                  ))}
-                </ul>
+            {error && (
+              <div className="mb-4 p-3 rounded-lg bg-[var(--color-danger)]/10 border border-[var(--color-danger)]/20 text-[var(--color-danger)] text-sm flex items-center gap-2">
+                <AlertCircle className="w-4 h-4" />
+                {error}
               </div>
             )}
-            {analysis.ats_optimization.recommendations.length > 0 && (
-              <div className="ats-recommendations">
-                <h4>Recommendations:</h4>
-                <ul>
-                  {analysis.ats_optimization.recommendations.map((rec, i) => (
-                    <li key={i}>{rec}</li>
-                  ))}
-                </ul>
+
+            <button
+              onClick={analyzeResume}
+              disabled={loading}
+              className="btn-primary w-full flex items-center justify-center gap-2"
+            >
+              {loading ? (
+                <>
+                  <Loader2 className="w-5 h-5 animate-spin" />
+                  Analyzing...
+                </>
+              ) : (
+                <>
+                  <Search className="w-5 h-5" />
+                  Analyze Resume
+                </>
+              )}
+            </button>
+          </div>
+
+          <div className="card">
+            <h3 className="heading-3 mb-4">Analysis Results</h3>
+
+            {analysis ? (
+              <div className="space-y-6">
+                <div className={`text-center p-6 rounded-xl border ${getScoreBg(analysis.overall_score)}`}>
+                  <div className={`text-5xl font-bold ${getScoreColor(analysis.overall_score)} mb-2`}>
+                    {analysis.overall_score}
+                  </div>
+                  <div className="text-[var(--color-text-muted)]">Overall ATS Score</div>
+                </div>
+
+                <div>
+                  <h4 className="font-medium mb-3">Score Breakdown</h4>
+                  <div className="space-y-2">
+                    {Object.entries(analysis.sections).map(([key, value]) => (
+                      <div key={key} className="flex items-center justify-between p-3 bg-[var(--color-surface)] rounded-lg">
+                        <span className="capitalize">{key}</span>
+                        <span className={`font-bold ${getScoreColor(value.score)}`}>{value.score}/100</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {analysis.detected_skills.length > 0 && (
+                  <div>
+                    <h4 className="font-medium mb-3 flex items-center gap-2">
+                      <CheckCircle className="w-4 h-4 text-[var(--color-accent)]" />
+                      Skills Detected
+                    </h4>
+                    <div className="flex flex-wrap gap-2">
+                      {analysis.detected_skills.map((skill, i) => (
+                        <span key={i} className="badge-primary">{skill}</span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {analysis.missing_keywords?.technical?.length > 0 && (
+                  <div>
+                    <h4 className="font-medium mb-3 flex items-center gap-2">
+                      <XCircle className="w-4 h-4 text-[var(--color-danger)]" />
+                      Missing Keywords
+                    </h4>
+                    <div className="flex flex-wrap gap-2">
+                      {analysis.missing_keywords.technical.map((skill, i) => (
+                        <span key={i} className="badge-danger">{skill}</span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {analysis.improvement_suggestions?.length > 0 && (
+                  <div>
+                    <h4 className="font-medium mb-3">Improvement Suggestions</h4>
+                    <ul className="space-y-2">
+                      {analysis.improvement_suggestions.map((suggestion, i) => (
+                        <li key={i} className="flex items-start gap-2 text-sm text-[var(--color-text-muted)]">
+                          <ArrowRight className="w-4 h-4 mt-0.5 text-[var(--color-primary)]" />
+                          {suggestion}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="flex flex-col items-center justify-center h-64 text-[var(--color-text-muted)]">
+                <FileText className="w-12 h-12 mb-4 opacity-50" />
+                <p>Paste your resume and click Analyze to see results</p>
               </div>
             )}
           </div>
         </div>
-      )}
+      </div>
     </div>
+  );
+}
+
+function ArrowRight({ className }) {
+  return (
+    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+    </svg>
   );
 }

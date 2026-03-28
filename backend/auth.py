@@ -10,7 +10,7 @@ import re
 
 load_dotenv()
 
-router = APIRouter()
+router = APIRouter(prefix="/auth")
 security = HTTPBearer()
 
 JWT_SECRET = os.getenv(

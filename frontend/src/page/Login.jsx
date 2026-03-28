@@ -45,17 +45,24 @@ export default function Login() {
 
     try {
       const endpoint = mode === "login" ? "/auth/login" : "/auth/register";
+      console.log("Login request to:", `${API_URL}${endpoint}`, { email });
       const response = await axios.post(`${API_URL}${endpoint}`, {
         email,
         password,
       });
 
+      console.log("Login response:", response.status, response.data);
+
       if (response.data.access_token) {
         localStorage.setItem("token", response.data.access_token);
         localStorage.setItem("user", JSON.stringify(response.data.user));
+        console.log("Redirecting to dashboard...");
         navigate("/dashboard");
+      } else {
+        setError("Login failed: No access token received");
       }
     } catch (err) {
+      console.error("Login error:", err);
       setError(err.response?.data?.detail || "An error occurred. Please try again.");
     } finally {
       setLoading(false);
