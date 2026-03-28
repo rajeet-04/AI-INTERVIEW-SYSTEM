@@ -1,6 +1,6 @@
 import json
 from typing import List, Dict, Optional
-from ai_client import get_client
+from ai_client import get_client, get_model
 
 # Role-specific keyword banks for common tech roles
 ROLE_KEYWORDS = {
