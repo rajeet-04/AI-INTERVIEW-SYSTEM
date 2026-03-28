@@ -1,15 +1,87 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
-import ScoreGraph from '../components/ScoreGraph';
-import ScoreCard from '../components/ScoreCard';
-import InterviewHistory from '../components/InterviewHistory';
+import { TrendingUp, TrendingDown, Minus, Award, Clock, Target, Zap } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+
+const API_URL = "http://127.0.0.1:8000";
+
+function StatCard({ title, value, subtitle, icon: Icon, trend }) {
+  return (
+    <div className="card-hover group">
+      <div className="flex items-start justify-between">
+        <div>
+          <p className="text-sm text-[var(--color-text-muted)] mb-1">{title}</p>
+          <p className="text-3xl font-bold">{value}</p>
+          {subtitle && <p className="text-xs text-[var(--color-text-muted)] mt-1">{subtitle}</p>}
+        </div>
+        <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-[var(--color-primary)]/20 to-[var(--color-accent)]/20 flex items-center justify-center group-hover:scale-110 transition-transform">
+          <Icon className="w-6 h-6 text-[var(--color-primary)]" />
+        </div>
+      </div>
+      {trend && (
+        <div className="mt-3 flex items-center gap-1 text-sm">
+          {trend === 'improving' && <TrendingUp className="w-4 h-4 text-[var(--color-accent)]" />}
+          {trend === 'declining' && <TrendingDown className="w-4 h-4 text-[var(--color-danger)]" />}
+          {trend === 'stable' && <Minus className="w-4 h-4 text-[var(--color-text-muted)]" />}
+          <span className="text-[var(--color-text-muted)] capitalize">{trend}</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ImprovementCard({ area, score, suggestion }) {
+  const getScoreColor = (s) => {
+    if (s >= 8) return 'text-[var(--color-accent)]';
+    if (s >= 6) return 'text-[var(--color-warning)]';
+    return 'text-[var(--color-danger)]';
+  };
+
+  return (
+    <div className="bg-[var(--color-surface)] rounded-lg p-4 border border-[var(--color-border)]">
+      <div className="flex items-center justify-between mb-2">
+        <span className="font-medium">{area}</span>
+        <span className={`text-lg font-bold ${getScoreColor(score)}`}>{score}/10</span>
+      </div>
+      <p className="text-sm text-[var(--color-text-muted)]">{suggestion}</p>
+    </div>
+  );
+}
+
+function HistoryItem({ item, onClick }) {
+  const date = new Date(item.created_at).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric'
+  });
+
+  return (
+    <div 
+      onClick={() => onClick(item)}
+      className="p-4 rounded-lg bg-[var(--color-surface)] border border-[var(--color-border)] hover:border-[var(--color-primary)] cursor-pointer transition-all hover:shadow-md"
+    >
+      <div className="flex items-center justify-between mb-2">
+        <span className="font-medium">{item.role}</span>
+        {item.avg_score && (
+          <span className="badge-primary">{Math.round(item.avg_score)}%</span>
+        )}
+      </div>
+      <div className="flex items-center gap-4 text-sm text-[var(--color-text-muted)]">
+        <span className="flex items-center gap-1">
+          <Clock className="w-3 h-3" />
+          {date}
+        </span>
+        <span>{item.total_questions || 0} questions</span>
+      </div>
+    </div>
+  );
+}
 
 export default function Dashboard() {
+  const { user } = useAuth();
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
   const [history, setHistory] = useState([]);
   const [analytics, setAnalytics] = useState(null);
-  const [voiceAnalytics, setVoiceAnalytics] = useState(null);
   const [improvements, setImprovements] = useState([]);
   const [stats, setStats] = useState({
     totalInterviews: 0,
@@ -17,463 +89,175 @@ export default function Dashboard() {
     bestScore: 0,
     recentTrend: 'stable'
   });
-  const [selectedSession, setSelectedSession] = useState(null);
-
-  // Get user_id from localStorage (set during login)
-  const userId = localStorage.getItem('user_id') || 'demo-user';
 
   useEffect(() => {
-    fetchAllData();
-  }, [userId]);
+    fetchData();
+  }, []);
 
-  const fetchAllData = async () => {
+  const fetchData = async () => {
     try {
       setLoading(true);
-      
-      // Fetch interview history
-      const historyRes = await axios.get(`http://127.0.0.1:8000/interviews/history/${userId}`);
-      const historyData = historyRes.data.history || [];
-      setHistory(historyData);
-      
-      // Fetch analytics overview
+      const token = localStorage.getItem('token');
+      const headers = { Authorization: `Bearer ${token}` };
+
       try {
-        const overviewRes = await axios.get(`http://127.0.0.1:8000/analytics/${userId}/overview`);
+        const historyRes = await axios.get(`${API_URL}/interviews/history`, { headers });
+        const historyData = historyRes.data.history || [];
+        setHistory(historyData);
+        calculateStats(historyData);
+      } catch (e) {
+        console.log("History not available:", e);
+      }
+
+      try {
+        const overviewRes = await axios.get(`${API_URL}/analytics/${user?.id}/overview`, { headers });
         setAnalytics(overviewRes.data);
       } catch (e) {
         console.log("Analytics not available:", e);
       }
-      
-      // Fetch voice analytics
+
       try {
-        const voiceRes = await axios.get(`http://127.0.0.1:8000/analytics/${userId}/voice`);
-        setVoiceAnalytics(voiceRes.data);
-      } catch (e) {
-        console.log("Voice analytics not available:", e);
-      }
-      
-      // Fetch improvement suggestions
-      try {
-        const improvementsRes = await axios.get(`http://127.0.0.1:8000/analytics/${userId}/improvements`);
+        const improvementsRes = await axios.get(`${API_URL}/analytics/${user?.id}/improvements`, { headers });
         setImprovements(improvementsRes.data.improvements || []);
       } catch (e) {
         console.log("Improvements not available:", e);
       }
-      
-      // Calculate stats from history
-      const completedSessions = historyData.filter(s => s.status === 'completed' && s.avg_score !== null);
-      
-      if (completedSessions.length > 0) {
-        const scores = completedSessions.map(s => s.avg_score);
-        const avgScore = scores.reduce((a, b) => a + b, 0) / scores.length;
-        const bestScore = Math.max(...scores);
-        
-        // Calculate recent trend
-        let recentTrend = 'stable';
-        if (scores.length >= 4) {
-          const recent = scores.slice(-3);
-          const previous = scores.slice(-6, -3);
-          if (previous.length > 0) {
-            const recentAvg = recent.reduce((a, b) => a + b, 0) / recent.length;
-            const previousAvg = previous.reduce((a, b) => a + b, 0) / previous.length;
-            if (recentAvg - previousAvg > 10) recentTrend = 'improving';
-            else if (previousAvg - recentAvg > 10) recentTrend = 'declining';
-          }
-        }
-
-        setStats({
-          totalInterviews: completedSessions.length,
-          avgScore: Math.round(avgScore),
-          bestScore: Math.round(bestScore),
-          recentTrend
-        });
-      } else if (analytics) {
-        // Use analytics data if no history
-        setStats({
-          totalInterviews: analytics.total_interviews || 0,
-          avgScore: Math.round(analytics.average_score || 0),
-          bestScore: Math.round(analytics.best_score || 0),
-          recentTrend: 'stable'
-        });
-      }
     } catch (err) {
       console.error('Failed to fetch data:', err);
-      setError('Failed to load dashboard data');
     } finally {
       setLoading(false);
     }
   };
 
-  const formatScoreData = () => {
-    return history
-      .filter(s => s.status === 'completed' && s.avg_score !== null)
-      .map(s => ({
-        date: s.completed_at || s.created_at,
-        score: s.avg_score
-      }))
-      .slice(-10);
-  };
+  const calculateStats = (historyData) => {
+    const completed = historyData.filter(s => s.status === 'completed' && s.avg_score !== null);
+    
+    if (completed.length > 0) {
+      const scores = completed.map(s => s.avg_score);
+      const avg = scores.reduce((a, b) => a + b, 0) / scores.length;
+      const best = Math.max(...scores);
+      
+      let trend = 'stable';
+      if (scores.length >= 4) {
+        const recent = scores.slice(-3);
+        const previous = scores.slice(-6, -3);
+        if (previous.length > 0) {
+          const recentAvg = recent.reduce((a, b) => a + b, 0) / recent.length;
+          const previousAvg = previous.reduce((a, b) => a + b, 0) / previous.length;
+          if (recentAvg - previousAvg > 10) trend = 'improving';
+          else if (previousAvg - recentAvg > 10) trend = 'declining';
+        }
+      }
 
-  const handleSessionSelect = async (session) => {
-    try {
-      const response = await axios.get(`http://127.0.0.1:8000/interviews/${session.id}`);
-      setSelectedSession(response.data.state);
-    } catch (err) {
-      console.error('Failed to load session details:', err);
+      setStats({
+        totalInterviews: completed.length,
+        avgScore: Math.round(avg),
+        bestScore: Math.round(best),
+        recentTrend: trend
+      });
     }
   };
 
   if (loading) {
     return (
-      <div className="container">
-        <div className="loading">Loading your dashboard...</div>
+      <div className="min-h-screen flex items-center justify-center bg-[var(--color-background)]">
+        <div className="text-center">
+          <div className="w-12 h-12 rounded-full border-4 border-[var(--color-primary)] border-t-transparent animate-spin mx-auto mb-4" />
+          <p className="text-[var(--color-text-muted)]">Loading your dashboard...</p>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="container dashboard">
-      <h2 className="page-title">Performance Dashboard</h2>
-
-      {error && (
-        <div className="error-banner">
-          {error}
-          <button onClick={fetchAllData}>Retry</button>
+    <div className="min-h-screen bg-[var(--color-background)] p-4 md:p-6 lg:p-8">
+      <div className="max-w-7xl mx-auto">
+        <div className="mb-8">
+          <h1 className="heading-2 mb-2">Welcome back, {user?.email?.split('@')[0] || 'Practitioner'}!</h1>
+          <p className="text-muted">Track your progress and keep improving</p>
         </div>
-      )}
 
-      {/* Stats Cards */}
-      <div className="score-cards">
-        <ScoreCard 
-          title="Interviews" 
-          value={stats.totalInterviews}
-          subtitle="completed"
-        />
-        <ScoreCard 
-          title="Average Score" 
-          value={stats.avgScore}
-          subtitle="out of 100"
-        />
-        <ScoreCard 
-          title="Best Score" 
-          value={stats.bestScore}
-          subtitle="personal best"
-        />
-        {analytics && (
-          <ScoreCard 
-            title="Practice Days" 
-            value={analytics.practice_days || 0}
-            subtitle="days active"
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+          <StatCard 
+            title="Total Interviews" 
+            value={stats.totalInterviews} 
+            subtitle="completed"
+            icon={Target}
           />
+          <StatCard 
+            title="Average Score" 
+            value={`${stats.avgScore}%`} 
+            subtitle="out of 100"
+            icon={Award}
+            trend={stats.recentTrend}
+          />
+          <StatCard 
+            title="Best Score" 
+            value={`${stats.bestScore}%`} 
+            subtitle="personal best"
+            icon={Zap}
+          />
+          {analytics?.practice_days > 0 && (
+            <StatCard 
+              title="Practice Days" 
+              value={analytics.practice_days} 
+              subtitle="days active"
+              icon={Clock}
+            />
+          )}
+        </div>
+
+        {improvements.length > 0 && (
+          <div className="mb-8">
+            <h2 className="heading-3 mb-4">Areas to Improve</h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {improvements.map((imp, i) => (
+                <ImprovementCard 
+                  key={i}
+                  area={imp.area}
+                  score={imp.avg_score}
+                  suggestion={imp.suggestion}
+                />
+              ))}
+            </div>
+          </div>
         )}
-      </div>
 
-      {/* Voice Performance Section */}
-      {voiceAnalytics && voiceAnalytics.total_sessions > 0 && (
-        <div className="voice-analytics-section">
-          <h3>Voice Interview Performance</h3>
-          <div className="voice-stats-grid">
-            <div className="voice-stat-card">
-              <span className="voice-stat-value">{voiceAnalytics.total_sessions}</span>
-              <span className="voice-stat-label">Voice Sessions</span>
-            </div>
-            <div className="voice-stat-card">
-              <span className="voice-stat-value">{voiceAnalytics.total_duration_minutes}</span>
-              <span className="voice-stat-label">Minutes Practiced</span>
-            </div>
-            <div className="voice-stat-card">
-              <span className="voice-stat-value">{voiceAnalytics.average_words_per_session}</span>
-              <span className="voice-stat-label">Avg Words/Session</span>
-            </div>
-            <div className="voice-stat-card">
-              <span className="voice-stat-value">{voiceAnalytics.average_latency_ms}ms</span>
-              <span className="voice-stat-label">Avg Latency</span>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Improvement Suggestions */}
-      {improvements.length > 0 && (
-        <div className="improvements-section">
-          <h3>Improvement Areas</h3>
-          <div className="improvements-list">
-            {improvements.map((imp, i) => (
-              <div key={i} className="improvement-card">
-                <div className="improvement-header">
-                  <span className="improvement-area">{imp.area}</span>
-                  <span className="improvement-score">{imp.avg_score}/10</span>
-                </div>
-                <p className="improvement-suggestion">{imp.suggestion}</p>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="card">
+            <h3 className="heading-3 mb-4">Recent Interviews</h3>
+            {history.length > 0 ? (
+              <div className="space-y-3">
+                {history.slice(0, 5).map((item) => (
+                  <HistoryItem key={item.id} item={item} onClick={() => {}} />
+                ))}
               </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      <div className="dashboard-grid">
-        <div className="dashboard-left">
-          <ScoreGraph data={formatScoreData()} />
-        </div>
-        
-        <div className="dashboard-right">
-          <InterviewHistory 
-            history={history} 
-            onSelectSession={handleSessionSelect}
-          />
-        </div>
-      </div>
-
-      {selectedSession && (
-        <SessionDetail 
-          session={selectedSession} 
-          onClose={() => setSelectedSession(null)} 
-        />
-      )}
-
-      <style>{`
-        .page-title {
-          margin-bottom: 24px;
-          color: #1e293b;
-        }
-
-        .score-cards {
-          display: grid;
-          grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-          gap: 16px;
-          margin-bottom: 24px;
-        }
-
-        .voice-analytics-section {
-          background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-          border-radius: 16px;
-          padding: 24px;
-          margin-bottom: 24px;
-          color: white;
-        }
-
-        .voice-analytics-section h3 {
-          margin: 0 0 16px 0;
-          font-size: 18px;
-        }
-
-        .voice-stats-grid {
-          display: grid;
-          grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-          gap: 16px;
-        }
-
-        .voice-stat-card {
-          background: rgba(255, 255, 255, 0.15);
-          border-radius: 12px;
-          padding: 16px;
-          text-align: center;
-        }
-
-        .voice-stat-value {
-          display: block;
-          font-size: 28px;
-          font-weight: 700;
-        }
-
-        .voice-stat-label {
-          display: block;
-          font-size: 12px;
-          opacity: 0.9;
-          margin-top: 4px;
-        }
-
-        .improvements-section {
-          background: #f8fafc;
-          border-radius: 16px;
-          padding: 24px;
-          margin-bottom: 24px;
-        }
-
-        .improvements-section h3 {
-          margin: 0 0 16px 0;
-          font-size: 18px;
-          color: #1e293b;
-        }
-
-        .improvements-list {
-          display: grid;
-          grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-          gap: 16px;
-        }
-
-        .improvement-card {
-          background: white;
-          border-radius: 12px;
-          padding: 16px;
-          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
-        }
-
-        .improvement-header {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          margin-bottom: 8px;
-        }
-
-        .improvement-area {
-          font-weight: 600;
-          color: #1e293b;
-        }
-
-        .improvement-score {
-          background: #fef3c7;
-          color: #92400e;
-          padding: 2px 8px;
-          border-radius: 4px;
-          font-size: 12px;
-          font-weight: 600;
-        }
-
-        .improvement-suggestion {
-          margin: 0;
-          font-size: 14px;
-          color: #64748b;
-          line-height: 1.5;
-        }
-
-        .dashboard-grid {
-          display: grid;
-          grid-template-columns: 1fr 400px;
-          gap: 24px;
-        }
-
-        @media (max-width: 900px) {
-          .dashboard-grid {
-            grid-template-columns: 1fr;
-          }
-        }
-
-        .dashboard-left,
-        .dashboard-right {
-          min-width: 0;
-        }
-
-        .modal-overlay {
-          position: fixed;
-          top: 0;
-          left: 0;
-          right: 0;
-          bottom: 0;
-          background: rgba(0, 0, 0, 0.5);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          z-index: 1000;
-        }
-
-        .modal-content {
-          background: white;
-          border-radius: 16px;
-          max-width: 600px;
-          width: 90%;
-          max-height: 80vh;
-          overflow-y: auto;
-        }
-
-        .modal-header {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          padding: 20px;
-          border-bottom: 1px solid #e2e8f0;
-        }
-
-        .modal-header h3 {
-          margin: 0;
-        }
-
-        .close-btn {
-          width: 32px;
-          height: 32px;
-          border: none;
-          background: #f1f5f9;
-          border-radius: 50%;
-          cursor: pointer;
-          font-size: 20px;
-        }
-
-        .modal-body {
-          padding: 20px;
-        }
-
-        .session-meta {
-          display: flex;
-          gap: 16px;
-          margin-bottom: 16px;
-          color: #64748b;
-        }
-
-        .question-review {
-          padding: 16px;
-          background: #f8fafc;
-          border-radius: 12px;
-          margin-bottom: 12px;
-        }
-
-        .question-text {
-          margin-bottom: 8px;
-        }
-
-        .eval-summary {
-          display: flex;
-          gap: 12px;
-          align-items: center;
-        }
-
-        .score-breakdown {
-          display: flex;
-          gap: 8px;
-          font-size: 12px;
-          color: #64748b;
-        }
-      `}</style>
-    </div>
-  );
-}
-
-// Session detail modal for replay
-function SessionDetail({ session, onClose }) {
-  return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="modal-content" onClick={e => e.stopPropagation()}>
-        <div className="modal-header">
-          <h3>{session.role} Interview</h3>
-          <button className="close-btn" onClick={onClose}>×</button>
-        </div>
-        
-        <div className="modal-body">
-          <div className="session-meta">
-            <span>Status: {session.status}</span>
-            <span>Rounds: {session.current_round}/{session.total_rounds}</span>
-          </div>
-
-          <h4>Questions & Answers</h4>
-          {session.questions && session.questions.map((q, i) => {
-            const eval_ = session.evaluations ? session.evaluations.find(e => true) : null;
-            return (
-              <div key={q.id} className="question-review">
-                <div className="question-text">
-                  <strong>Q{i + 1}:</strong> {q.question_text}
-                </div>
-                {eval_ && (
-                  <div className="eval-summary">
-                    <span>Score: {eval_.weighted_total ? eval_.weighted_total.toFixed(0) : 'N/A'}</span>
-                    <div className="score-breakdown">
-                      <span>C: {eval_.content_score}</span>
-                      <span>Co: {eval_.communication_score}</span>
-                      <span>T: {eval_.technical_depth_score}</span>
-                      <span>Cf: {eval_.confidence_score}</span>
-                    </div>
-                  </div>
-                )}
+            ) : (
+              <div className="text-center py-12 text-[var(--color-text-muted)]">
+                <Target className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                <p>No interviews yet</p>
+                <p className="text-sm mt-1">Start practicing to see your history here</p>
               </div>
-            );
-          })}
+            )}
+          </div>
+
+          <div className="card">
+            <h3 className="heading-3 mb-4">Quick Actions</h3>
+            <div className="space-y-3">
+              <a href="/mock" className="block p-4 rounded-lg bg-[var(--color-surface)] border border-[var(--color-border)] hover:border-[var(--color-primary)] hover:shadow-md transition-all">
+                <div className="font-medium mb-1">Start Mock Interview</div>
+                <p className="text-sm text-[var(--color-text-muted)]">Practice with AI-powered questions</p>
+              </a>
+              <a href="/resume" className="block p-4 rounded-lg bg-[var(--color-surface)] border border-[var(--color-border)] hover:border-[var(--color-primary)] hover:shadow-md transition-all">
+                <div className="font-medium mb-1">Analyze Resume</div>
+                <p className="text-sm text-[var(--color-text-muted)]">Get ATS optimization tips</p>
+              </a>
+              <a href="/coding" className="block p-4 rounded-lg bg-[var(--color-surface)] border border-[var(--color-border)] hover:border-[var(--color-primary)] hover:shadow-md transition-all">
+                <div className="font-medium mb-1">Coding Challenge</div>
+                <p className="text-sm text-[var(--color-text-muted)]">Practice technical problems</p>
+              </a>
+            </div>
+          </div>
         </div>
       </div>
     </div>
