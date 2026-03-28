@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import axios from "axios";
-import { FileText, Search, CheckCircle, XCircle, AlertCircle, Loader2 } from "lucide-react";
+import { FileText, Upload, Search, CheckCircle, XCircle, AlertCircle, Loader2, X } from "lucide-react";
 
 const API_URL = "http://127.0.0.1:8000";
 
@@ -12,6 +12,8 @@ export default function ResumeCheck() {
   const [loading, setLoading] = useState(false);
   const [analysis, setAnalysis] = useState(null);
   const [error, setError] = useState(null);
+  const [uploadedFile, setUploadedFile] = useState(null);
+  const fileInputRef = useRef(null);
 
   const handleRoleInput = async (value) => {
     setTargetRole(value);
@@ -35,9 +37,41 @@ export default function ResumeCheck() {
     setRoleSuggestions([]);
   };
 
+  const handleFileUpload = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      const allowedTypes = [".pdf", ".docx", ".doc", ".txt"];
+      const fileExt = "." + file.name.split(".").pop().toLowerCase();
+
+      if (!allowedTypes.includes(fileExt)) {
+        setError("Please upload a PDF, DOCX, or TXT file");
+        return;
+      }
+
+      setUploadedFile(file);
+      setError(null);
+
+      if (fileExt === ".txt") {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          setResumeText(e.target.result);
+        };
+        reader.readAsText(file);
+      }
+    }
+  };
+
+  const removeFile = () => {
+    setUploadedFile(null);
+    setResumeText("");
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  };
+
   const analyzeResume = async () => {
-    if (!resumeText.trim()) {
-      setError("Please paste your resume text");
+    if (!resumeText.trim() && !uploadedFile) {
+      setError("Please paste your resume text or upload a file");
       return;
     }
 
@@ -45,14 +79,28 @@ export default function ResumeCheck() {
       setLoading(true);
       setError(null);
 
-      const response = await axios.post(`${API_URL}/resume/analyze`, {
-        text: resumeText,
-        target_role: targetRole || null,
-      });
+      let response;
+
+      if (uploadedFile) {
+        const formData = new FormData();
+        formData.append("file", uploadedFile);
+        if (targetRole) {
+          formData.append("target_role", targetRole);
+        }
+
+        response = await axios.post(`${API_URL}/resume/upload`, formData, {
+          headers: { "Content-Type": "multipart/form-data" },
+        });
+      } else {
+        response = await axios.post(`${API_URL}/resume/analyze`, {
+          text: resumeText,
+          target_role: targetRole || null,
+        });
+      }
 
       setAnalysis(response.data);
     } catch (err) {
-      setError("Failed to analyze resume. Please try again.");
+      setError(err.response?.data?.detail || "Failed to analyze resume. Please try again.");
       console.error(err);
     } finally {
       setLoading(false);
@@ -76,7 +124,7 @@ export default function ResumeCheck() {
       <div className="max-w-5xl mx-auto">
         <div className="mb-8">
           <h1 className="heading-2 mb-2">Resume Analysis</h1>
-          <p className="text-muted">Get ATS optimization tips and keyword suggestions</p>
+          <p className="text-muted">Upload your resume or paste text for ATS optimization</p>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -113,7 +161,41 @@ export default function ResumeCheck() {
             </div>
 
             <div className="mb-4">
-              <label className="block text-sm font-medium mb-2">Paste your resume</label>
+              <label className="block text-sm font-medium mb-2">Upload File</label>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".pdf,.docx,.doc,.txt"
+                onChange={handleFileUpload}
+                className="hidden"
+                id="resume-upload"
+              />
+              {!uploadedFile ? (
+                <label
+                  htmlFor="resume-upload"
+                  className="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed border-[var(--color-border)] rounded-lg cursor-pointer hover:border-[var(--color-primary)] hover:bg-[var(--color-primary)]/5 transition-all"
+                >
+                  <Upload className="w-8 h-8 text-[var(--color-text-muted)] mb-2" />
+                  <span className="text-sm text-[var(--color-text-muted)]">Click to upload PDF, DOCX, or TXT</span>
+                </label>
+              ) : (
+                <div className="flex items-center justify-between p-3 bg-[var(--color-surface)] rounded-lg border border-[var(--color-border)]">
+                  <div className="flex items-center gap-3">
+                    <FileText className="w-8 h-8 text-[var(--color-primary)]" />
+                    <div>
+                      <p className="font-medium">{uploadedFile.name}</p>
+                      <p className="text-xs text-[var(--color-text-muted)]">{(uploadedFile.size / 1024).toFixed(1)} KB</p>
+                    </div>
+                  </div>
+                  <button onClick={removeFile} className="p-2 hover:bg-[var(--color-surface-light)] rounded-lg">
+                    <X className="w-5 h-5 text-[var(--color-text-muted)]" />
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div className="mb-4">
+              <label className="block text-sm font-medium mb-2">Or paste your resume</label>
               <textarea
                 value={resumeText}
                 onChange={(e) => setResumeText(e.target.value)}
@@ -132,7 +214,7 @@ export default function ResumeCheck() {
 
             <button
               onClick={analyzeResume}
-              disabled={loading}
+              disabled={loading || (!resumeText.trim() && !uploadedFile)}
               className="btn-primary w-full flex items-center justify-center gap-2"
             >
               {loading ? (
@@ -173,7 +255,7 @@ export default function ResumeCheck() {
                   </div>
                 </div>
 
-                {analysis.detected_skills.length > 0 && (
+                {analysis.detected_skills?.length > 0 && (
                   <div>
                     <h4 className="font-medium mb-3 flex items-center gap-2">
                       <CheckCircle className="w-4 h-4 text-[var(--color-accent)]" />
@@ -218,7 +300,7 @@ export default function ResumeCheck() {
             ) : (
               <div className="flex flex-col items-center justify-center h-64 text-[var(--color-text-muted)]">
                 <FileText className="w-12 h-12 mb-4 opacity-50" />
-                <p>Paste your resume and click Analyze to see results</p>
+                <p>Upload a resume or paste text to see results</p>
               </div>
             )}
           </div>

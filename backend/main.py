@@ -1,4 +1,12 @@
-from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect, Depends
+from fastapi import (
+    FastAPI,
+    HTTPException,
+    WebSocket,
+    WebSocketDisconnect,
+    Depends,
+    UploadFile,
+    File,
+)
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from typing import Optional, List
@@ -114,6 +122,68 @@ async def get_roles(q: str = ""):
     """Get role suggestions for autocomplete."""
     suggestions = get_role_suggestions(q)
     return {"roles": suggestions}
+
+
+@app.post("/resume/upload")
+async def upload_resume(file: UploadFile, target_role: Optional[str] = None):
+    """Upload resume file (PDF, DOCX, TXT) and analyze it."""
+    import tempfile
+    import os
+
+    allowed_extensions = {".pdf", ".docx", ".doc", ".txt"}
+    file_ext = os.path.splitext(file.filename)[1].lower()
+
+    if file_ext not in allowed_extensions:
+        raise HTTPException(
+            status_code=400,
+            detail=f"File type not supported. Allowed: {', '.join(allowed_extensions)}",
+        )
+
+    try:
+        content = await file.read()
+        text = ""
+
+        if file_ext == ".txt":
+            text = content.decode("utf-8")
+        elif file_ext == ".pdf":
+            try:
+                import PyPDF2
+                import io
+
+                pdf_reader = PyPDF2.PdfReader(io.BytesIO(content))
+                for page in pdf_reader.pages:
+                    text += page.extract_text() + "\n"
+            except ImportError:
+                raise HTTPException(
+                    status_code=500,
+                    detail="PDF support not installed. Run: uv add PyPDF2",
+                )
+        elif file_ext in (".docx", ".doc"):
+            try:
+                import docx
+                import io
+
+                doc = docx.Document(io.BytesIO(content))
+                for para in doc.paragraphs:
+                    text += para.text + "\n"
+            except ImportError:
+                raise HTTPException(
+                    status_code=500,
+                    detail="DOCX support not installed. Run: uv add python-docx",
+                )
+
+        if not text.strip():
+            raise HTTPException(
+                status_code=400, detail="Could not extract text from file"
+            )
+
+        result = analyze_resume(text, target_role)
+        return result
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 @app.post("/code")
