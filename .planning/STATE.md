@@ -9,6 +9,7 @@ progress:
   completed_phases: 4
   total_plans: 8
   completed_plans: 8
+  pending_todos: 1
 ---
 
 # State: AI Interview System
@@ -120,6 +121,14 @@ Create `backend/.env`:
 OPENAI_API_KEY=your_openai_key
 DEEPGRAM_API_KEY=your_deepgram_key
 ```
+
+---
+
+## Pending Todos
+
+| Title | Area | Created |
+|-------|------|---------|
+| Improve UI/UX, add auth, use Ollama Cloud | general | 2026-03-28 |
 
 ---
 
