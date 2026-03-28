@@ -249,8 +249,8 @@ def analyze_resume(resume_text: str, target_role: str = None) -> Dict:
 
     try:
         client = get_client()
-        response = client.chat.completions.create(
-            model="llama3.2",
+        response = client.chat(
+            model=get_model("general"),
             messages=[
                 {
                     "role": "system",
@@ -258,10 +258,9 @@ def analyze_resume(resume_text: str, target_role: str = None) -> Dict:
                 },
                 {"role": "user", "content": prompt},
             ],
-            temperature=0.3,
         )
 
-        raw_content = response.choices[0].message.content.strip()
+        raw_content = response.message.content.strip()
 
         # Parse JSON response
         if raw_content.startswith("```"):

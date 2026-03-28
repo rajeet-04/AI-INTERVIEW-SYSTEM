@@ -22,16 +22,15 @@ Do not include numbering, categories, or any text outside the JSON array.
 """
 
     client = get_client()
-    response = client.chat.completions.create(
+    response = client.chat(
         model=get_model("general"),
         messages=[
             {"role": "system", "content": "You are an expert technical interviewer."},
             {"role": "user", "content": prompt},
         ],
-        temperature=0.7,
     )
 
-    raw_content = response.choices[0].message.content.strip()
+    raw_content = response.message.content.strip()
 
     # Parse JSON array
     try:

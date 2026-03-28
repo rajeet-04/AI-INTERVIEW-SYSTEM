@@ -1,51 +1,52 @@
 """
 Ollama Cloud Client Configuration
 
-Provides a shared OpenAI-compatible client for Ollama Cloud (free alternative to OpenAI).
+Provides an Ollama client for Ollama Cloud.
 
 Usage:
     from ai_client import get_client
 
     client = get_client()
-    response = client.chat.completions.create(
-        model="llama3.2",
+    response = client.chat(
+        model="qwen3-coder-next",
         messages=[{"role": "user", "content": "Hello"}]
     )
 """
 
 import os
-from openai import OpenAI
+from ollama import Client
 
 # Ollama Cloud configuration
-OLLAMA_API_KEY = os.getenv("OLLAMA_API_KEY", "ollama")
-OLLAMA_BASE_URL = "https://api.ollama.cloud/v1"
+OLLAMA_API_KEY = os.getenv("OLLAMA_API_KEY", "")
+OLLAMA_BASE_URL = "https://ollama.com"
 
-# Default model
-DEFAULT_MODEL = "llama3.2"
+# Default model (available on cloud)
+DEFAULT_MODEL = "qwen3-coder-next"
 
-# Model configurations
+# Model configurations for different tasks
 MODELS = {
-    "general": "llama3.2",
-    "code": "qwen2.5-coder:7b",
-    "balanced": "mistral",
+    "general": "qwen3-coder-next",
+    "code": "qwen3-coder-next",
+    "balanced": "ministral-3",
 }
 
 
-def get_client() -> OpenAI:
+def get_client() -> Client:
     """
     Get configured Ollama Cloud client.
 
     Returns:
-        OpenAI client configured for Ollama Cloud
+        Ollama client configured for Ollama Cloud
 
     Note:
-        Ollama Cloud is FREE and compatible with OpenAI API format.
-        Sign up at: https://cloud.ollama.ai/
+        Ollama Cloud requires an API key from https://ollama.com/settings/keys
+        Set OLLAMA_API_KEY environment variable with your key.
     """
-    return OpenAI(
-        api_key=OLLAMA_API_KEY,
-        base_url=OLLAMA_BASE_URL,
-    )
+    headers = {}
+    if OLLAMA_API_KEY:
+        headers["Authorization"] = f"Bearer {OLLAMA_API_KEY}"
+
+    return Client(host=OLLAMA_BASE_URL, headers=headers)
 
 
 def get_model(task_type: str = "general") -> str:

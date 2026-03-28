@@ -240,13 +240,11 @@ Generate a natural follow-up question that:
 Respond with ONLY the question, no quotes or prefixes."""
 
         try:
-            response = self.openai.chat.completions.create(
+            response = self.openai.chat(
                 model=get_model("general"),
                 messages=[{"role": "user", "content": prompt}],
-                max_tokens=100,
-                temperature=0.7,
             )
-            question = response.choices[0].message.content.strip()
+            question = response.message.content.strip()
             return question
         except Exception as e:
             # Fallback to basic follow-up
@@ -267,13 +265,11 @@ The introduction should:
 Respond with ONLY the introduction text."""
 
         try:
-            response = self.openai.chat.completions.create(
+            response = self.openai.chat(
                 model=get_model("general"),
                 messages=[{"role": "user", "content": prompt}],
-                max_tokens=150,
-                temperature=0.7,
             )
-            return response.choices[0].message.content.strip()
+            return response.message.content.strip()
         except Exception as e:
             return f"Hi there! Welcome to your {role} interview. I'll be asking you a few questions, and you can respond naturally by speaking. Let's get started!"
 
@@ -313,13 +309,11 @@ The wrap-up should:
 Respond with ONLY the wrap-up text."""
 
         try:
-            response = self.openai.chat.completions.create(
+            response = self.openai.chat(
                 model=get_model("general"),
                 messages=[{"role": "user", "content": prompt}],
-                max_tokens=200,
-                temperature=0.7,
             )
-            return response.choices[0].message.content.strip()
+            return response.message.content.strip()
         except Exception as e:
             return f"Thank you for completing the interview! You answered {perf.total_answers} questions. Remember to practice and review the feedback. Good luck with your job search!"
 

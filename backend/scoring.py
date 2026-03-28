@@ -1,6 +1,6 @@
 import json
 from typing import List, Dict, Optional
-from ai_client import get_client
+from ai_client import get_client, get_model
 
 # Rubric weights per SCOR-02
 WEIGHTS = {
@@ -147,8 +147,8 @@ def evaluate_answer(
     )
 
     client = get_client()
-    response = client.chat.completions.create(
-        model="llama3.2",
+    response = client.chat(
+        model=get_model("general"),
         messages=[
             {
                 "role": "system",
@@ -156,10 +156,9 @@ def evaluate_answer(
             },
             {"role": "user", "content": prompt},
         ],
-        temperature=0.3,  # Lower temperature for consistent scoring
     )
 
-    raw_content = response.choices[0].message.content.strip()
+    raw_content = response.message.content.strip()
 
     # Parse JSON response
     try:

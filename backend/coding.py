@@ -18,8 +18,8 @@ Provide:
 """
 
     client = get_client()
-    response = client.chat.completions.create(
+    response = client.chat(
         model=get_model("code"), messages=[{"role": "user", "content": prompt}]
     )
 
-    return response.choices[0].message.content
+    return response.message.content

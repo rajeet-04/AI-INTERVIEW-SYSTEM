@@ -348,10 +348,10 @@ def evaluate_interview(prompt):
     from ai_client import get_client, get_model
 
     client = get_client()
-    response = client.chat.completions.create(
+    response = client.chat(
         model=get_model("general"), messages=[{"role": "user", "content": prompt}]
     )
-    return response.choices[0].message.content
+    return response.message.content
 
 
 # --- NEW: Voice Streaming WebSocket Endpoint ---
