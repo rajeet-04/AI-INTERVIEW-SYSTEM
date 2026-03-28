@@ -128,9 +128,14 @@ async def get_roles(q: str = ""):
 async def upload_resume(file: UploadFile, target_role: Optional[str] = None):
     """Upload resume file (PDF, DOCX, TXT) and analyze it."""
     import os
+    import traceback
 
     allowed_extensions = {".pdf", ".docx", ".doc", ".txt"}
     file_ext = os.path.splitext(file.filename)[1].lower()
+
+    print(
+        f"[DEBUG] Upload request: filename={file.filename}, ext={file_ext}, target_role={target_role}"
+    )
 
     if file_ext not in allowed_extensions:
         raise HTTPException(
@@ -140,21 +145,33 @@ async def upload_resume(file: UploadFile, target_role: Optional[str] = None):
 
     try:
         content = await file.read()
+        print(f"[DEBUG] File content length: {len(content)} bytes")
+        print(f"[DEBUG] First 200 bytes (hex): {content[:200].hex()[:200]}")
+
         text = ""
 
         if file_ext == ".txt":
             text = content.decode("utf-8")
+            print(f"[DEBUG] Extracted TXT text length: {len(text)} chars")
         elif file_ext == ".pdf":
             import PyPDF2
             import io
 
+            print(f"[DEBUG] Processing PDF with PyPDF2...")
             try:
                 pdf_reader = PyPDF2.PdfReader(io.BytesIO(content))
-                for page in pdf_reader.pages:
+                print(f"[DEBUG] PDF has {len(pdf_reader.pages)} pages")
+                for i, page in enumerate(pdf_reader.pages):
                     page_text = page.extract_text()
                     if page_text:
                         text += page_text + "\n"
+                    print(
+                        f"[DEBUG] Page {i + 1} extracted {len(page_text) if page_text else 0} chars"
+                    )
+                print(f"[DEBUG] Total PDF text length: {len(text)} chars")
             except Exception as pdf_err:
+                print(f"[DEBUG] PDF error: {pdf_err}")
+                traceback.print_exc()
                 raise HTTPException(
                     status_code=400,
                     detail=f"Could not read PDF file. Please ensure it's a valid PDF. Error: {str(pdf_err)}",
@@ -163,32 +180,39 @@ async def upload_resume(file: UploadFile, target_role: Optional[str] = None):
             import docx
             import io
 
+            print(f"[DEBUG] Processing DOCX with python-docx...")
             try:
                 doc = docx.Document(io.BytesIO(content))
                 for para in doc.paragraphs:
                     text += para.text + "\n"
+                print(f"[DEBUG] DOCX text length: {len(text)} chars")
             except Exception as doc_err:
+                print(f"[DEBUG] DOCX error: {doc_err}")
+                traceback.print_exc()
                 raise HTTPException(
                     status_code=400,
                     detail=f"Could not read DOCX file. Please ensure it's a valid DOCX. Error: {str(doc_err)}",
                 )
 
+        print(f"[DEBUG] Extracted text preview: {text[:300]}...")
+
         if not text.strip():
+            print(f"[DEBUG] No text extracted from file!")
             raise HTTPException(
                 status_code=400,
                 detail="Could not extract text from file. The PDF may be scanned/image-based or empty.",
             )
 
+        print(f"[DEBUG] Calling analyze_resume with {len(text)} chars of text")
         result = analyze_resume(text, target_role)
+        print(f"[DEBUG] analyze_resume returned successfully")
         return result
 
     except HTTPException:
         raise
     except Exception as e:
-        import traceback
-
-        error_detail = traceback.format_exc()
-        print(f"Resume upload error: {error_detail}")
+        print(f"[DEBUG] Upload error: {e}")
+        traceback.print_exc()
         raise HTTPException(status_code=500, detail=str(e))
 
 

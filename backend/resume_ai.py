@@ -250,7 +250,10 @@ def analyze_resume(resume_text: str, target_role: str = None) -> Dict:
     try:
         client = get_client()
         model = get_model("general")
-        print(f"AI analysis calling Ollama model: {model}")
+        print(f"\n[OLLAMA DEBUG] Calling model: {model}")
+        print(f"[OLLAMA DEBUG] Prompt length: {len(prompt)} chars")
+        print(f"[OLLAMA DEBUG] Prompt preview: {prompt[:500]}...\n")
+
         response = client.chat(
             model=model,
             messages=[
@@ -263,7 +266,9 @@ def analyze_resume(resume_text: str, target_role: str = None) -> Dict:
         )
 
         raw_content = response.message.content.strip()
-        print(f"AI analysis succeeded, response length: {len(raw_content)} chars")
+        print(f"[OLLAMA DEBUG] Response length: {len(raw_content)} chars")
+        print(f"[OLLAMA DEBUG] Response preview: {raw_content[:500]}...\n")
+        print(f"[OLLAMA DEBUG] SUCCESS - AI analysis completed!")
 
         # Parse JSON response
         if raw_content.startswith("```"):
