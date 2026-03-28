@@ -7,7 +7,7 @@ last_updated: "2026-03-28T10:00:00.000Z"
 progress:
   total_phases: 5
   completed_phases: 4
-  total_plans: 8
+  total_plans: 11
   completed_plans: 8
   pending_todos: 0
 ---
@@ -28,11 +28,12 @@ progress:
 
 ## Current Position
 
-Phase: 4 (Analytics & Polish) — **COMPLETE**
 Phase: 5 (UI/UX, Auth, Ollama Cloud) — **PLANNING**
-**Status:** Ready to plan Phase 5
+Plan: 3 of 3 (CREATED)
 
-**Progress bar:** ████████████████░░░░ 80%
+**Status:** Phase 5 ready for execution
+
+**Progress bar:** ████████████████████░░░░░░░░░ 73%
 
 ---
 
@@ -44,7 +45,17 @@ Phase: 5 (UI/UX, Auth, Ollama Cloud) — **PLANNING**
 | 2 | Voice Infrastructure | **COMPLETE** |
 | 3 | Voice AI Integration | **COMPLETE** |
 | 4 | Analytics & Polish | **COMPLETE** |
-| 5 | UI/UX, Auth, Ollama Cloud | Not started |
+| 5 | UI/UX, Auth, Ollama Cloud | **PLANNING** |
+
+---
+
+## Phase 5 Plans
+
+| # | Plan | Status |
+|---|------|--------|
+| 1 | uv + pyproject.toml + Ollama Cloud | Ready to execute |
+| 2 | Complete JWT authentication | Ready to execute |
+| 3 | Modern UI with Tailwind CSS | Ready to execute |
 
 ---
 
@@ -79,10 +90,11 @@ Phase: 5 (UI/UX, Auth, Ollama Cloud) — **PLANNING**
 
 ## Technical Stack
 
-- **Backend:** Python/FastAPI
-- **Frontend:** React (Vite)
-- **AI:** OpenAI GPT-4o-mini
+- **Backend:** Python/FastAPI (uv + pyproject.toml)
+- **Frontend:** React (Vite) + Tailwind CSS
+- **AI:** Ollama Cloud (FREE - replacing OpenAI)
 - **Database:** SQLite
+- **Auth:** JWT (bcrypt)
 - **Voice STT:** Deepgram Nova-3
 - **Voice TTS:** Deepgram Aura-2
 - **Real-time:** WebSocket
@@ -119,8 +131,14 @@ Phase: 5 (UI/UX, Auth, Ollama Cloud) — **PLANNING**
 
 Create `backend/.env`:
 ```
-OPENAI_API_KEY=your_openai_key
+OLLAMA_API_KEY=your_ollama_cloud_key  # Free from cloud.ollama.ai
 DEEPGRAM_API_KEY=your_deepgram_key
+JWT_SECRET=your-secret-key-min-32-chars
+```
+
+Create `frontend/.env`:
+```
+VITE_API_URL=http://localhost:8000
 ```
 
 ---
@@ -128,15 +146,19 @@ DEEPGRAM_API_KEY=your_deepgram_key
 ## Roadmap Evolution
 
 - Phase 5 added: UI/UX overhaul, complete auth with register/login, replace OpenAI with Ollama Cloud, uv + pyproject.toml
+- Phase 5 plans created:
+  - Plan 1: uv + pyproject.toml + Ollama Cloud (infrastructure)
+  - Plan 2: Complete JWT authentication (register/login)
+  - Plan 3: Modern UI with Tailwind CSS (frontend overhaul)
 
 ---
 
 ## Running the Application
 
 ```bash
-# Backend
+# Backend (using uv)
 cd backend
-pip install -r requirements.txt
+uv sync
 uvicorn main:app --reload
 
 # Frontend
