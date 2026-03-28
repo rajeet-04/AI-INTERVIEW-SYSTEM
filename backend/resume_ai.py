@@ -247,22 +247,22 @@ def analyze_resume(resume_text: str, target_role: str = None) -> Dict:
     - ATS issues include: missing contact info, poor formatting, keyword stuffing detection
     """
 
-    client = get_client()
-    response = client.chat.completions.create(
-        model="llama3.2",
-        messages=[
-            {
-                "role": "system",
-                "content": "You are a professional resume analyst specializing in ATS optimization.",
-            },
-            {"role": "user", "content": prompt},
-        ],
-        temperature=0.3,
-    )
-
-    raw_content = response.choices[0].message.content.strip()
-
     try:
+        client = get_client()
+        response = client.chat.completions.create(
+            model="llama3.2",
+            messages=[
+                {
+                    "role": "system",
+                    "content": "You are a professional resume analyst specializing in ATS optimization.",
+                },
+                {"role": "user", "content": prompt},
+            ],
+            temperature=0.3,
+        )
+
+        raw_content = response.choices[0].message.content.strip()
+
         # Parse JSON response
         if raw_content.startswith("```"):
             raw_content = raw_content.split("```")[1]
@@ -287,7 +287,8 @@ def analyze_resume(resume_text: str, target_role: str = None) -> Dict:
 
         return result
 
-    except json.JSONDecodeError as e:
+    except Exception as e:
+        print(f"AI analysis failed: {e}")
         # Fallback to basic analysis
         return _generate_fallback_analysis(resume_text, target_role, keywords)
 
