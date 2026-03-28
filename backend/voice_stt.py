@@ -3,17 +3,18 @@ Deepgram Nova-3 WebSocket STT Client
 
 Handles real-time speech-to-text with streaming audio input.
 Lowest latency (~298ms) with sentence-level interim results.
+
+Uses websockets directly for Python 3.7 compatibility.
 """
 
 import asyncio
 import base64
 import json
 import os
+import websockets
 from typing import Callable, Optional
 from dataclasses import dataclass, field
 from enum import Enum
-
-from deepgram import Deepgram
 
 
 class ConnectionState(Enum):
@@ -61,17 +62,16 @@ class DeepgramSTTClient:
     - Streaming audio input (PCM 16kHz mono)
     - Real-time transcription with interim results
     - VAD (voice activity detection) support
-    - Automatic reconnection
+    - Uses websockets directly for Python 3.7 compatibility
     """
 
     def __init__(self, config: Optional[DeepgramSTTConfig] = None):
         self.config = config or DeepgramSTTConfig(
             api_key=os.getenv("DEEPGRAM_API_KEY", "")
         )
-        self.dg_client = Deepgram(self.config.api_key)
         self.state = ConnectionState.CLOSED
-        self._current_connection = None
-        self._audio_buffer = bytearray()
+        self._websocket = None
+        self._receive_task = None
         self._transcription_callback: Optional[
             Callable[[TranscriptionResult], None]
         ] = None
@@ -92,7 +92,10 @@ class DeepgramSTTClient:
         Establish WebSocket connection to Deepgram.
         Returns True if successful, False otherwise.
         """
-        if not self.config.api_key:
+        if (
+            not self.config.api_key
+            or self.config.api_key == "your_deepgram_api_key_here"
+        ):
             error = "DEEPGRAM_API_KEY not configured"
             if self._error_callback:
                 self._error_callback(error)
@@ -101,35 +104,33 @@ class DeepgramSTTClient:
         try:
             self.state = ConnectionState.CONNECTING
 
-            # Deepgram WebSocket options
-            options = {
+            # Build Deepgram WebSocket URL with query params
+            params = {
                 "model": self.config.model,
                 "language": self.config.language,
-                "sample_rate": self.config.sample_rate,
-                "channels": self.config.channels,
-                "interim_results": self.config.interim_results,
-                "punctuate": self.config.punctuate,
-                "smart_format": self.config.smart_format,
-                "utterance_end_ms": self.config.utterance_end_ms,
-                "vad_events": self.config.vad_events,
-                "vad_turn_off": self.config.vad_turn_off,
+                "sample_rate": str(self.config.sample_rate),
+                "channels": str(self.config.channels),
+                "interim_results": str(self.config.interim_results).lower(),
+                "punctuate": str(self.config.punctuate).lower(),
+                "smart_format": str(self.config.smart_format).lower(),
+                "utterance_end_ms": str(self.config.utterance_end_ms),
+                "vad_events": str(self.config.vad_events).lower(),
+                "vad_turn_off": str(self.config.vad_turn_off).lower(),
             }
 
-            # Establish connection
-            self._current_connection = await self.dg_client.transcription.live(options)
+            query_string = "&".join(f"{k}={v}" for k, v in params.items())
+            url = f"wss://api.deepgram.com/v1/listen?{query_string}"
 
-            # Set up event handlers
-            self._current_connection.registerHandler(
-                self._current_connection.event.TRANSCRIPT_RECEIVED, self._on_transcript
-            )
-            self._current_connection.registerHandler(
-                self._current_connection.event.ERROR, self._on_error
-            )
-            self._current_connection.registerHandler(
-                self._current_connection.event.CLOSE, self._on_close
+            # Connect to Deepgram
+            self._websocket = await websockets.connect(
+                url, extra_headers={"Authorization": f"Token {self.config.api_key}"}
             )
 
             self.state = ConnectionState.READY
+
+            # Start receiving messages
+            self._receive_task = asyncio.create_task(self._receive_loop())
+
             return True
 
         except Exception as e:
@@ -138,6 +139,32 @@ class DeepgramSTTClient:
             if self._error_callback:
                 self._error_callback(error_msg)
             raise
+
+    async def _receive_loop(self):
+        """Receive and process messages from Deepgram."""
+        try:
+            async for message in self._websocket:
+                try:
+                    data = json.loads(message)
+
+                    # Check for error
+                    if "error" in data:
+                        self._on_error(data["error"])
+                        continue
+
+                    # Process transcription
+                    if "channel" in data:
+                        self._on_transcript(data)
+
+                except json.JSONDecodeError:
+                    # Ignore non-JSON messages (like keepalive pings)
+                    pass
+
+        except websockets.exceptions.ConnectionClosed:
+            self.state = ConnectionState.CLOSED
+        except Exception as e:
+            self._on_error(str(e))
+            self.state = ConnectionState.ERROR
 
     async def stream_audio(self, audio_data: bytes):
         """
@@ -149,10 +176,13 @@ class DeepgramSTTClient:
         if self.state not in (ConnectionState.READY, ConnectionState.STREAMING):
             raise RuntimeError(f"Cannot stream audio in state: {self.state}")
 
-        if self._current_connection:
+        if self._websocket:
             self.state = ConnectionState.STREAMING
-            # Send raw audio bytes (Deepgram handles base64 internally in SDK)
-            self._current_connection.send(audio_data)
+            # Send binary audio data - Deepgram expects base64-encoded audio
+            b64_audio = base64.b64encode(audio_data).decode("utf-8")
+            await self._websocket.send(
+                json.dumps({"type": "binary", "data": b64_audio})
+            )
 
     async def stream_base64_audio(self, base64_audio: str):
         """
@@ -161,8 +191,14 @@ class DeepgramSTTClient:
         Args:
             base64_audio: Base64-encoded PCM audio
         """
-        audio_bytes = base64.b64decode(base64_audio)
-        await self.stream_audio(audio_bytes)
+        if self.state not in (ConnectionState.READY, ConnectionState.STREAMING):
+            raise RuntimeError(f"Cannot stream audio in state: {self.state}")
+
+        if self._websocket:
+            self.state = ConnectionState.STREAMING
+            await self._websocket.send(
+                json.dumps({"type": "binary", "data": base64_audio})
+            )
 
     def _on_transcript(self, result: dict):
         """Handle transcription result from Deepgram."""
@@ -189,29 +225,32 @@ class DeepgramSTTClient:
             is_final=is_final,
             confidence=confidence,
             words=words,
-            language=result.get("channel", {}).get("language", "en"),
+            language=channel.get("language", "en"),
         )
 
         if self._transcription_callback:
             self._transcription_callback(transcription)
 
-    def _on_error(self, error: dict):
+    def _on_error(self, error: str):
         """Handle error from Deepgram."""
-        error_msg = error.get("description", str(error))
         if self._error_callback:
-            self._error_callback(error_msg)
+            self._error_callback(error)
         self.state = ConnectionState.ERROR
-
-    def _on_close(self, close: dict):
-        """Handle connection close."""
-        self.state = ConnectionState.CLOSED
 
     async def close(self):
         """Close the Deepgram connection."""
-        if self._current_connection:
-            await self._current_connection.finish()
-            self._current_connection = None
         self.state = ConnectionState.CLOSED
+
+        if self._receive_task:
+            self._receive_task.cancel()
+            try:
+                await self._receive_task
+            except asyncio.CancelledError:
+                pass
+
+        if self._websocket:
+            await self._websocket.close()
+            self._websocket = None
 
     async def __aenter__(self):
         await self.connect()
