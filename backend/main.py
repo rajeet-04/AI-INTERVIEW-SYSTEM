@@ -1,8 +1,10 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from typing import Optional, List
 from datetime import datetime
+import json
+import asyncio
 import os
 from dotenv import load_dotenv
 
@@ -18,6 +20,9 @@ from auth import router as auth_router
 # Import new Phase 1 modules
 from interview_flow import interview_service
 from schemas import InterviewSessionCreate, AnswerSubmission
+
+# Import Phase 2 voice modules
+from voice_session import voice_session_manager
 
 app = FastAPI()
 
@@ -264,3 +269,137 @@ def evaluate_interview(prompt):
         model="gpt-4o-mini", messages=[{"role": "user", "content": prompt}]
     )
     return response.choices[0].message.content
+
+
+# --- NEW: Voice Streaming WebSocket Endpoint ---
+
+
+class VoiceConnectRequest(BaseModel):
+    """Request to connect to voice stream."""
+
+    interview_session_id: Optional[str] = None
+    user_id: str = "anonymous"
+
+
+@app.post("/voice/connect")
+async def voice_connect(data: VoiceConnectRequest):
+    """
+    Create a new voice session and return the session ID.
+    Use the returned session_id to connect to the WebSocket.
+    """
+    import uuid
+
+    session_id = str(uuid.uuid4())
+
+    await voice_session_manager.create_session(
+        session_id=session_id,
+        interview_session_id=data.interview_session_id,
+        user_id=data.user_id,
+    )
+
+    return {"session_id": session_id}
+
+
+@app.websocket("/ws/voice/{session_id}")
+async def voice_websocket(websocket: WebSocket, session_id: str):
+    """
+    WebSocket endpoint for real-time voice streaming.
+
+    Protocol:
+    - Client sends: {"type": "audio", "data": "<base64 PCM>"}
+    - Client sends: {"type": "start"} - to initiate Deepgram connection
+    - Client sends: {"type": "stop"} - to end session
+    - Server sends: {"type": "transcript", "text": "...", "is_final": true/false}
+    - Server sends: {"type": "status", "state": "ready", ...}
+    - Server sends: {"type": "error", "message": "..."}
+    """
+    await websocket.accept()
+
+    session = voice_session_manager.get_session(session_id)
+    if not session:
+        await websocket.send_json({"type": "error", "message": "Session not found"})
+        await websocket.close()
+        return
+
+    try:
+        # Wait for start message
+        initial_msg = await websocket.receive_json()
+        if initial_msg.get("type") != "start":
+            await websocket.send_json(
+                {"type": "error", "message": "Expected 'start' message"}
+            )
+            return
+
+        # Connect to Deepgram
+        connected = await voice_session_manager.connect(session_id)
+        if not connected:
+            await websocket.send_json(
+                {"type": "error", "message": "Failed to connect to speech service"}
+            )
+            return
+
+        # Message pump - send transcriptions to client
+        async def message_pump():
+            while True:
+                msg = await voice_session_manager.get_message(session_id, timeout=60.0)
+                if msg is None:
+                    # Timeout - send keepalive
+                    continue
+
+                if msg.type == "transcript":
+                    await websocket.send_json(
+                        {
+                            "type": "transcript",
+                            "text": msg.data["text"],
+                            "is_final": msg.data["is_final"],
+                            "confidence": msg.data.get("confidence", 0.0),
+                        }
+                    )
+                elif msg.type == "status":
+                    await websocket.send_json({"type": "status", **msg.data})
+                elif msg.type == "error":
+                    await websocket.send_json({"type": "error", "message": msg.error})
+
+        # Start message pump task
+        pump_task = asyncio.create_task(message_pump())
+
+        # Receive audio stream
+        try:
+            while True:
+                data = await websocket.receive_json()
+
+                if data.get("type") == "audio":
+                    audio_base64 = data.get("data", "")
+                    if audio_base64:
+                        await voice_session_manager.stream_base64_audio(
+                            session_id, audio_base64
+                        )
+
+                elif data.get("type") == "stop":
+                    break
+
+        except WebSocketDisconnect:
+            pass
+        finally:
+            pump_task.cancel()
+            try:
+                await pump_task
+            except asyncio.CancelledError:
+                pass
+
+    finally:
+        await voice_session_manager.close_session(session_id)
+
+
+@app.get("/voice/{session_id}/transcript")
+async def get_voice_transcript(session_id: str):
+    """Get the full transcript for a voice session."""
+    session = voice_session_manager.get_session(session_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+
+    return {
+        "session_id": session_id,
+        "full_transcript": voice_session_manager.get_full_transcript(session_id),
+        "history": voice_session_manager.get_transcript_history(session_id),
+    }
